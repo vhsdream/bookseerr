@@ -31,6 +31,8 @@ bookseerr/
 
 ### Prerequisites
 - Docker & Docker Compose
+- Ollama & model (default: **gemma3:27b**)
+- Calibre
 
 ### Quick Start
 1. Clone the repository:
@@ -43,7 +45,7 @@ bookseerr/
    ```bash
    docker compose up --build
    ```
-4. Access the frontend at [http://localhost:8080](http://localhost:8080) (default port).
+4. Access the frontend at [http://localhost:8000](http://localhost:8000) (default port).
 
 ### Backend
 - Located in `backend/app/main.py`
