@@ -40,7 +40,11 @@ bookseerr/
    git clone https://gitlab.bertorello.info/marco/bookseerr.git
    cd bookseerr
    ```
-2. Customize the `docker-compose.yml` file with your [**Calibre**](https://calibre-ebook.com/) database and [**Ollama**](https://ollama.com/) settings.
+2. Copy the `.env.example` file to `.env` and customize your [**Ollama**](https://ollama.com/) settings and [**Calibre**](https://calibre-ebook.com/) library path:
+   ```bash
+   cp .env.example .env
+   vi .env
+   ```
 3. Build and start the application:
    ```bash
    docker compose up --build

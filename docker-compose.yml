@@ -8,10 +8,10 @@ services:
       - "8000:8000"
     environment:
       - CALIBRE_DB_PATH=/books/metadata.db
-      - OLLAMA_SERVER_URL=http://192.168.1.4:11434
-      - OLLAMA_MODEL=gemma3:27b
       - FRONTEND_DIR=/app/frontend
+      - OLLAMA_SERVER_URL=${OLLAMA_SERVER_URL}
+      - OLLAMA_MODEL=${OLLAMA_MODEL}
     volumes:
-      - /mnt/NAS/Books/Books:/books:ro          # <— mount library at /books
+      - ${CALIBRE_LIBRARY}:/books:ro          # <— mount library at /books
       - ./frontend:/app/frontend:ro
     restart: unless-stopped
