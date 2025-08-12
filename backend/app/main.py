@@ -171,8 +171,15 @@ def list_books(limit: int = Query(100, ge=1, le=200), offset: int = Query(0, ge=
     books = [{"id": r["id"], "title": r["title"], "authors": r["authors"] or "Unknown"} for r in rows]
     return {"books": books}
 
+
 @APP.get("/api/book/{book_id}")
 def get_book(book_id: int):
+    # Validate book_id
+    if not isinstance(book_id, int):
+        raise HTTPException(status_code=400, detail="book_id must be an integer")
+    if book_id <= 0:
+        raise HTTPException(status_code=400, detail="book_id must be a positive integer")
+
     conn = get_conn()
     query = """
     SELECT
@@ -190,12 +197,9 @@ def get_book(book_id: int):
     WHERE b.id = ?
     GROUP BY b.id, b.title, isbn
     """
-    
     row = conn.execute(query, (book_id,)).fetchone()
-
     if not row:
         raise HTTPException(status_code=404, detail="Book not found")
-
     return {
         "id": row["id"],
         "title": row["title"],
@@ -207,8 +211,15 @@ def get_book(book_id: int):
 
 
 
+
 @APP.get("/api/cover/{book_id}.jpg")
 def get_cover(book_id: int):
+    # Validate book_id
+    if not isinstance(book_id, int):
+        raise HTTPException(status_code=400, detail="book_id must be an integer")
+    if book_id <= 0:
+        raise HTTPException(status_code=400, detail="book_id must be a positive integer")
+
     conn = get_conn()
     row = conn.execute("SELECT path FROM books WHERE id = ?", (book_id,)).fetchone()
     if not row:
