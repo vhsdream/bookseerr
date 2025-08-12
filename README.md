@@ -66,7 +66,7 @@ bookseerr/
   docker compose up --build
   ```
 
-## Contributing)
+## Contributing
 Pull requests and issues are welcome! Please follow best practices and provide clear commit messages.
 
 ## License
