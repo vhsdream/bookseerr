@@ -6,6 +6,7 @@ import sqlite3
 import asyncio
 import logging
 from fastapi import FastAPI, HTTPException, Query, Request
+from pydantic import BaseModel, Field, ValidationError
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -229,32 +230,16 @@ def get_cover(book_id: int):
         raise HTTPException(status_code=404, detail="Cover not found")
     return FileResponse(cover_path, media_type="image/jpeg")
 
+
+# Pydantic model for input validation
+class RecommendRequest(BaseModel):
+    book_id: int = Field(..., gt=0, description="Book ID must be a positive integer")
+    limit: int = Field(5, ge=1, le=10, description="Limit must be between 1 and 10")
+
 @APP.post("/api/recommend")
-async def recommend_books(req: Request):
-    try:
-        data = await req.json()
-    except Exception:
-        return {"error": "Invalid JSON body"}
-
-    book_id = data.get("book_id")
-    limit = data.get("limit", 5)
-
-    # Validate book_id
-    if not isinstance(book_id, int):
-        try:
-            book_id = int(book_id)
-        except (TypeError, ValueError):
-            return {"error": "book_id must be an integer"}
-    if book_id <= 0:
-        return {"error": "book_id must be a positive integer"}
-
-    # Validate limit
-    try:
-        limit = int(limit)
-    except (TypeError, ValueError):
-        return {"error": "limit must be an integer"}
-    if not (1 <= limit <= 10):
-        return {"error": "limit must be between 1 and 10"}
+async def recommend_books(body: RecommendRequest):
+    book_id = body.book_id
+    limit = body.limit
 
     conn = get_conn()
     # Fetch the original book info
@@ -272,7 +257,7 @@ async def recommend_books(req: Request):
     """
     book = conn.execute(query, (book_id,)).fetchone()
     if not book:
-        return {"error": "Book not found"}
+        raise HTTPException(status_code=404, detail="Book not found")
 
     book_info = {
         "title": book["title"],
@@ -330,7 +315,7 @@ async def recommend_books(req: Request):
         }
     except Exception as e:
         logging.error(f"ERROR: Failed to get recommendations: {e}")
-        return {"error": f"Failed to get recommendations: {str(e)}"}
+        raise HTTPException(status_code=500, detail="Failed to get recommendations")
 
 
 if not os.path.exists(FRONTEND_DIR):
