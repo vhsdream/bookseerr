@@ -9,6 +9,10 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, Field, ValidationError
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+# slowapi imports
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
@@ -18,6 +22,10 @@ OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "gemma3:27b")
 MAX_RETRIES = 3
 TIMEOUT_SECONDS = 30
 APP = FastAPI(title="Calibre → Ollama Recommender")
+# Add rate limiter
+limiter = Limiter(key_func=get_remote_address)
+APP.state.limiter = limiter
+APP.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 CALIBRE_DB_PATH = os.environ.get("CALIBRE_DB_PATH", "/books/metadata.db")
 FRONTEND_DIR = os.environ.get("FRONTEND_DIR", "/app/frontend")
@@ -111,7 +119,9 @@ def get_conn():
     return APP.state.db_conn
 
 @APP.get("/api/search")
+@limiter.limit("60/minute")
 def search_books(
+    request: Request,
     q: str = Query(..., min_length=1),
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0)
@@ -154,7 +164,8 @@ def shutdown():
         APP.state.db_conn = None
 
 @APP.get("/api/books")
-def list_books(limit: int = Query(100, ge=1, le=200), offset: int = Query(0, ge=0)):
+@limiter.limit("60/minute")
+def list_books(request: Request, limit: int = Query(100, ge=1, le=200), offset: int = Query(0, ge=0)):
     conn = get_conn()
     query = """
     SELECT
@@ -174,7 +185,8 @@ def list_books(limit: int = Query(100, ge=1, le=200), offset: int = Query(0, ge=
 
 
 @APP.get("/api/book/{book_id}")
-def get_book(book_id: int):
+@limiter.limit("60/minute")
+def get_book(request: Request, book_id: int):
     # Validate book_id
     if not isinstance(book_id, int):
         raise HTTPException(status_code=400, detail="book_id must be an integer")
@@ -214,7 +226,8 @@ def get_book(book_id: int):
 
 
 @APP.get("/api/cover/{book_id}.jpg")
-def get_cover(book_id: int):
+@limiter.limit("60/minute")
+def get_cover(request: Request, book_id: int):
     # Validate book_id
     if not isinstance(book_id, int):
         raise HTTPException(status_code=400, detail="book_id must be an integer")
@@ -237,7 +250,8 @@ class RecommendRequest(BaseModel):
     limit: int = Field(5, ge=1, le=10, description="Limit must be between 1 and 10")
 
 @APP.post("/api/recommend")
-async def recommend_books(body: RecommendRequest):
+@limiter.limit("60/minute")
+async def recommend_books(request: Request, body: RecommendRequest):
     book_id = body.book_id
     limit = body.limit
 
