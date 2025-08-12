@@ -1,0 +1,306 @@
+import os
+import re
+import json
+import httpx
+import sqlite3
+import asyncio
+import logging
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+
+OLLAMA_SERVER_URL = os.environ.get("OLLAMA_SERVER_URL", "http://127.0.0.1:11434")
+OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "gemma3:27b")
+
+MAX_RETRIES = 3
+TIMEOUT_SECONDS = 30
+APP = FastAPI(title="Calibre → Ollama Recommender")
+
+CALIBRE_DB_PATH = os.environ.get("CALIBRE_DB_PATH", "/books/metadata.db")
+FRONTEND_DIR = os.environ.get("FRONTEND_DIR", "/app/frontend")
+
+def build_ollama_prompt(book):
+    return f"""
+You are an expert librarian specialized exclusively in books and literary works. Based on the following book, recommend up to 5 other books the user might like.
+
+Important: Your recommendations MUST be books only. Do NOT suggest music albums, movies, podcasts, or any other type of media.
+
+Provide each recommendation with a title, author(s), and a brief reason why it's a good match.
+
+Book:
+Title: {book['title']}
+Authors: {book['authors']}
+Tags: {book.get('tags', 'none')}
+ISBN: {book.get('isbn', 'unknown')}
+
+Respond ONLY in valid JSON format as a list of recommendations, like this:
+
+[
+  {{
+    "title": "Book Title 1",
+    "authors": "Author Name",
+    "reason": "Because it shares themes with the selected book."
+  }}
+]
+
+IMPORTANT: Do NOT include markdown formatting, backticks, or any explanation — respond ONLY with raw JSON.
+"""
+
+
+async def call_ollama_api(prompt: str):
+    url = f"{OLLAMA_SERVER_URL}/api/chat"
+    logging.info(f"OLLAMA API URL: {url}")
+    logging.info(f"OLLAMA_SERVER_URL = {OLLAMA_SERVER_URL!r}")
+    logging.info(f"OLLAMA_MODEL = {OLLAMA_MODEL!r}")
+
+    payload = {
+        "model": OLLAMA_MODEL,
+        "messages": [
+            {"role": "system", "content": "You are a helpful book recommendation assistant."},
+            {"role": "user", "content": prompt}
+        ],
+        "stream": False,
+        "options": {
+            "temperature": 0.7,
+            "num_predict": 512
+        }
+    }
+
+    async with httpx.AsyncClient(timeout=TIMEOUT_SECONDS) as client:
+        last_exc = None
+        for attempt in range(MAX_RETRIES):
+            try:
+                resp = await client.post(url, json=payload)
+                resp.raise_for_status()
+                data = resp.json()
+                return data["message"]["content"] if "message" in data else data
+            except (httpx.RequestError, httpx.HTTPStatusError) as e:
+                last_exc = e
+                logging.error(f"Ollama API call failed (attempt {attempt + 1}): {e}")
+                await asyncio.sleep(1)
+        raise last_exc
+
+def parse_ollama_json_response(raw_response: str):
+    logging.debug(f"Raw Ollama response: {raw_response}")
+
+    # Remove triple backtick JSON code block if present (just in case)
+    match = re.search(r"```json\s*(.*?)\s*```", raw_response, re.DOTALL | re.IGNORECASE)
+    if match:
+        json_str = match.group(1)
+    else:
+        json_str = raw_response.strip()
+
+    try:
+        parsed = json.loads(json_str)
+        logging.debug(f"Parsed JSON: {parsed}")
+        return parsed
+    except json.JSONDecodeError as e:
+        logging.error(f"Failed to parse JSON from Ollama: {e}")
+        return []
+
+def get_conn():
+    if not hasattr(APP.state, "db_conn") or APP.state.db_conn is None:
+        if not os.path.exists(CALIBRE_DB_PATH):
+            raise FileNotFoundError(f"Calibre DB not found at {CALIBRE_DB_PATH}")
+        conn = sqlite3.connect(CALIBRE_DB_PATH, check_same_thread=False)
+        conn.row_factory = sqlite3.Row
+        APP.state.db_conn = conn
+    return APP.state.db_conn
+
+@APP.get("/api/search")
+def search_books(
+    q: str = Query(..., min_length=1),
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0)
+):
+    conn = get_conn()
+    # Use LIKE for simple case-insensitive search in SQLite
+    # We'll search in book titles and author names
+    like_query = f"%{q.lower()}%"
+    query = """
+    SELECT
+        b.id,
+        b.title,
+        GROUP_CONCAT(a.name, ', ') AS authors
+    FROM books b
+    LEFT JOIN books_authors_link bal ON bal.book = b.id
+    LEFT JOIN authors a ON a.id = bal.author
+    WHERE LOWER(b.title) LIKE ? OR LOWER(a.name) LIKE ?
+    GROUP BY b.id, b.title
+    ORDER BY b.title
+    LIMIT ? OFFSET ?
+    """
+    rows = conn.execute(query, (like_query, like_query, limit, offset)).fetchall()
+    books = []
+    for row in rows:
+        books.append({
+            "id": row["id"],
+            "title": row["title"],
+            "authors": row["authors"] or "Unknown",
+        })
+    return {"books": books}
+
+@APP.on_event("shutdown")
+def shutdown():
+    if hasattr(APP.state, "db_conn") and APP.state.db_conn:
+        APP.state.db_conn.close()
+        APP.state.db_conn = None
+
+@APP.get("/api/books")
+def list_books(limit: int = Query(100, ge=1, le=200), offset: int = Query(0, ge=0)):
+    conn = get_conn()
+    query = """
+    SELECT
+        b.id,
+        b.title,
+        GROUP_CONCAT(a.name, ', ') AS authors
+    FROM books b
+    LEFT JOIN books_authors_link bal ON bal.book = b.id
+    LEFT JOIN authors a ON a.id = bal.author
+    GROUP BY b.id, b.title
+    ORDER BY b.title
+    LIMIT ? OFFSET ?
+    """
+    rows = conn.execute(query, (limit, offset)).fetchall()
+    books = [{"id": r["id"], "title": r["title"], "authors": r["authors"] or "Unknown"} for r in rows]
+    return {"books": books}
+
+@APP.get("/api/book/{book_id}")
+def get_book(book_id: int):
+    conn = get_conn()
+    query = """
+    SELECT
+        b.id,
+        b.title,
+        GROUP_CONCAT(DISTINCT a.name) AS authors,
+        GROUP_CONCAT(DISTINCT t.name) AS tags,
+        i.val AS isbn
+    FROM books b
+    LEFT JOIN books_authors_link bal ON bal.book = b.id
+    LEFT JOIN authors a ON a.id = bal.author
+    LEFT JOIN books_tags_link btl ON btl.book = b.id
+    LEFT JOIN tags t ON t.id = btl.tag
+    LEFT JOIN identifiers i ON i.book = b.id AND i.type = 'isbn'
+    WHERE b.id = ?
+    GROUP BY b.id, b.title, isbn
+    """
+    
+    row = conn.execute(query, (book_id,)).fetchone()
+
+    if not row:
+        raise HTTPException(status_code=404, detail="Book not found")
+
+    return {
+        "id": row["id"],
+        "title": row["title"],
+        "authors": row["authors"] or "Unknown",
+        "tags": row["tags"],
+        "isbn": row["isbn"],
+        "cover_url": f"/api/cover/{row['id']}.jpg"
+    }
+
+
+
+@APP.get("/api/cover/{book_id}.jpg")
+def get_cover(book_id: int):
+    conn = get_conn()
+    row = conn.execute("SELECT path FROM books WHERE id = ?", (book_id,)).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Book not found")
+    cover_path = os.path.join("/books", row["path"], "cover.jpg")
+    if not os.path.exists(cover_path):
+        raise HTTPException(status_code=404, detail="Cover not found")
+    return FileResponse(cover_path, media_type="image/jpeg")
+
+@APP.post("/api/recommend")
+async def recommend_books(req: Request):
+    data = await req.json()
+    book_id = data.get("book_id")
+    limit = data.get("limit", 5)
+    if not book_id:
+        return {"error": "Missing book_id"}
+
+    conn = get_conn()
+    # Fetch the original book info
+    query = """
+    SELECT
+        b.id,
+        b.title,
+        GROUP_CONCAT(a.name, ', ') AS authors,  
+        b.isbn
+    FROM books b
+    LEFT JOIN books_authors_link bal ON bal.book = b.id
+    LEFT JOIN authors a ON a.id = bal.author
+    WHERE b.id = ?
+    GROUP BY b.id, b.title, b.isbn
+    """
+    book = conn.execute(query, (book_id,)).fetchone()
+    if not book:
+        return {"error": "Book not found"}
+
+    book_info = {
+        "title": book["title"],
+        "authors": book["authors"] or "Unknown",
+        "isbn": book["isbn"] or ""
+    }
+
+    prompt = build_ollama_prompt(book_info)
+
+    try:
+        raw_response = await call_ollama_api(prompt)
+        logging.info(f"DEBUG: Raw Ollama response: {raw_response}")
+
+        recommendations = parse_ollama_json_response(raw_response)
+        logging.info(f"DEBUG: Parsed recommendations: {recommendations}")
+
+        # Now enrich recommendations with IDs by searching DB for each recommended title + authors
+        enriched_recs = []
+        for rec in recommendations:
+            rec_title = rec.get("title", "").strip()
+            rec_authors = rec.get("authors", "").strip()
+
+            match_query = """
+            SELECT
+                b.id,
+                b.title,
+                GROUP_CONCAT(a.name, ', ') AS authors
+            FROM books b
+            LEFT JOIN books_authors_link bal ON bal.book = b.id
+            LEFT JOIN authors a ON a.id = bal.author
+            WHERE LOWER(b.title) = LOWER(?)
+            GROUP BY b.id, b.title
+            """
+
+            rows = conn.execute(match_query, (rec_title,)).fetchall()
+
+            rec_id = None
+            rec_authors_lower = rec_authors.lower()
+            for row in rows:
+                authors_db = row["authors"] or ""
+                if authors_db.lower() == rec_authors_lower:
+                    rec_id = row["id"]
+                    break
+
+            enriched_recs.append({
+                "id": rec_id,
+                "title": rec_title,
+                "authors": rec_authors,
+                "reason": rec.get("reason", "")
+            })
+
+
+        return {
+            "source": f"Ollama model {OLLAMA_MODEL}",
+            "result": enriched_recs
+        }
+    except Exception as e:
+        logging.error(f"ERROR: Failed to get recommendations: {e}")
+        return {"error": f"Failed to get recommendations: {str(e)}"}
+
+
+if not os.path.exists(FRONTEND_DIR):
+    raise RuntimeError(f"Frontend directory '{FRONTEND_DIR}' does not exist inside container")
+
+APP.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")

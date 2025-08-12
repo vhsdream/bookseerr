@@ -1,0 +1,204 @@
+/* Reset some basics */
+* {
+  box-sizing: border-box;
+}
+
+body, html, #root {
+  height: 100%;
+  margin: 0;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  background-color: #e3f2fd;
+  color: #333;
+}
+
+/* App container */
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Header */
+.header {
+  background-color: #1565c0;
+  padding: 1rem 2rem;
+  box-shadow: 0 3px 6px rgba(0,0,0,0.1);
+  color: #fff;
+  margin: 0;
+}
+
+/* Main layout */
+.main {
+  display: flex;
+  flex: 1;
+  padding: 1rem 2rem;
+  gap: 2rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* Sidebar */
+.sidebar {
+  flex: 0 0 320px;
+  background-color: #bbdefb;
+  border-radius: 8px;
+  padding: 1rem;
+  box-shadow: 0 0 8px rgba(0,0,0,0.1);
+  display: flex;
+  flex-direction: column;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+/* Search box */
+.search-box {
+  padding: 0.5rem 0.75rem;
+  border-radius: 4px;
+  border: 1px solid #90caf9;
+  margin-bottom: 1rem;
+  font-size: 1rem;
+  outline: none;
+  width: 100%;
+  transition: border-color 0.3s;
+}
+
+/* Book list */
+.book-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  overflow-y: auto;
+  flex: 1;
+  border-top: 1px solid #90caf9;
+  max-height: calc(80vh - 120px);
+}
+
+/* Each book item */
+.book-item {
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  border-bottom: 1px solid #90caf9;
+  transition: background-color 0.3s;
+  font-size: 1.1rem;
+  user-select: none;
+}
+
+.book-item.selected {
+  background-color: #90caf9;
+  color: #fff;
+  font-weight: 600;
+}
+
+/* Load more button */
+.load-more-button {
+  margin-top: 1rem;
+  padding: 0.75rem 1.25rem;
+  border-radius: 5px;
+  border: none;
+  background-color: #0d47a1;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.3s;
+  width: 100%;
+}
+
+/* Content section */
+.content {
+  flex: 1;
+  background-color: #ffffff;
+  border-radius: 8px;
+  padding: 1rem 2rem;
+  box-shadow: 0 0 8px rgba(0,0,0,0.1);
+  max-height: 80vh;
+  overflow-y: auto;
+  min-width: 0;
+}
+
+/* Book details panel */
+.book-details {
+  background-color: #f1f8ff;
+  padding: 1rem;
+  border-radius: 6px;
+  box-shadow: inset 0 0 5px #cfe1f7;
+}
+
+/* Button */
+.button {
+  margin-top: 1rem;
+  padding: 0.75rem 1.5rem;
+  border-radius: 5px;
+  border: none;
+  background-color: #1565c0;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.3s;
+  font-size: 1rem;
+  width: auto;
+}
+
+/* Recommendations list */
+.recommendations-list {
+  list-style: none;
+  padding-left: 0;
+}
+
+.recommendation-item {
+  margin-bottom: 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid #ddd;
+  color: #333;
+}
+
+/* Info and error texts */
+.info {
+  color: #555;
+}
+
+.error {
+  color: #c62828;
+}
+
+/* --- Mobile Responsive Styles --- */
+
+@media (max-width: 600px) {
+  .main {
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 1rem;
+  }
+
+  .sidebar {
+    flex: 1 1 100%;
+    max-height: none;
+    padding: 0.75rem;
+    margin-bottom: 1rem;
+  }
+
+  .book-list {
+    max-height: 300px;
+  }
+
+  .book-item {
+    padding: 1rem 1.25rem;
+    font-size: 1.2rem;
+  }
+
+  .load-more-button {
+    padding: 1rem 1.5rem;
+    font-size: 1.1rem;
+  }
+
+  .content {
+    flex: 1 1 100%;
+    padding: 1rem;
+    max-height: none;
+  }
+
+  .button {
+    width: 100%;
+    padding: 1rem 1.75rem;
+    font-size: 1.1rem;
+  }
+}
