@@ -117,8 +117,13 @@ def search_books(
 ):
     conn = get_conn()
     # Use LIKE for simple case-insensitive search in SQLite
-    # We'll search in book titles and author names
-    like_query = f"%{q.lower()}%"
+    # WARNING: If you migrate to another DB engine, review this for SQL injection risk!
+    # Escape % and _ in user input to avoid wildcard abuse
+    def escape_like(s):
+        return s.replace('%', '\\%').replace('_', '\\_')
+
+    safe_q = escape_like(q.lower())
+    like_query = f"%{safe_q}%"
     query = """
     SELECT
         b.id,
@@ -127,7 +132,7 @@ def search_books(
     FROM books b
     LEFT JOIN books_authors_link bal ON bal.book = b.id
     LEFT JOIN authors a ON a.id = bal.author
-    WHERE LOWER(b.title) LIKE ? OR LOWER(a.name) LIKE ?
+    WHERE LOWER(b.title) LIKE ? ESCAPE '\\' OR LOWER(a.name) LIKE ? ESCAPE '\\'
     GROUP BY b.id, b.title
     ORDER BY b.title
     LIMIT ? OFFSET ?
