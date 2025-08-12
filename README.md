@@ -11,22 +11,6 @@ Inspired by [**Jellyseerr**](https://github.com/fallenbagel/jellyseerr), it feat
 - Backend API for book data
 - Dockerized for simple setup and deployment
 
-## Project Structure
-```
-bookseerr/
-├── backend/
-│   ├── Dockerfile
-│   └── app/
-│       ├── main.py
-│       └── requirements.txt
-├── frontend/
-│   ├── index.html
-│   ├── main.js
-│   ├── style.css
-│   └── placeholder_cover.png
-└── docker-compose.yml
-```
-
 ## Getting Started
 
 ### Prerequisites
