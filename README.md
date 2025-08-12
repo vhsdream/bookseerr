@@ -1,7 +1,8 @@
 # Bookseerr
 
-Bookseerr is a full-stack web application for getting AI recommendations for your next book to read! 
-Inspired by [**Jellyseer**](https://github.com/fallenbagel/jellyseerr), it features a modern frontend and a backend API, both containerized for easy deployment.
+Bookseerr is a full-stack web application for getting **AI-powered recommendations** for your next book to read! 
+
+Inspired by [**Jellyseerr**](https://github.com/fallenbagel/jellyseerr), it features a modern frontend and a backend API, both containerized for easy deployment.
 
 ## Features
 - Browse and search for books
@@ -37,7 +38,7 @@ bookseerr/
    git clone https://gitlab.bertorello.info/marco/bookseerr.git
    cd bookseerr
    ```
-2. Customize the `docker-compose.yml` file with your database and [**Ollama**](https://ollama.com/) settings.
+2. Customize the `docker-compose.yml` file with your [**Calibre**](https://calibre-ebook.com/) database and [**Ollama**](https://ollama.com/) settings.
 3. Build and start the application:
    ```bash
    docker compose up --build
