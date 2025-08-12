@@ -220,11 +220,30 @@ def get_cover(book_id: int):
 
 @APP.post("/api/recommend")
 async def recommend_books(req: Request):
-    data = await req.json()
+    try:
+        data = await req.json()
+    except Exception:
+        return {"error": "Invalid JSON body"}
+
     book_id = data.get("book_id")
     limit = data.get("limit", 5)
-    if not book_id:
-        return {"error": "Missing book_id"}
+
+    # Validate book_id
+    if not isinstance(book_id, int):
+        try:
+            book_id = int(book_id)
+        except (TypeError, ValueError):
+            return {"error": "book_id must be an integer"}
+    if book_id <= 0:
+        return {"error": "book_id must be a positive integer"}
+
+    # Validate limit
+    try:
+        limit = int(limit)
+    except (TypeError, ValueError):
+        return {"error": "limit must be an integer"}
+    if not (1 <= limit <= 10):
+        return {"error": "limit must be between 1 and 10"}
 
     conn = get_conn()
     # Fetch the original book info
@@ -293,7 +312,6 @@ async def recommend_books(req: Request):
                 "authors": rec_authors,
                 "reason": rec.get("reason", "")
             })
-
 
         return {
             "source": f"Ollama model {OLLAMA_MODEL}",
