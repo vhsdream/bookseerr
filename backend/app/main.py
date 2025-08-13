@@ -291,9 +291,17 @@ def get_cover(request: Request, book_id: int):
 
 
 # Pydantic model for input validation
+
+# Pydantic models for input and output validation
 class RecommendRequest(BaseModel):
     book_id: int = Field(..., gt=0, description="Book ID must be a positive integer")
     limit: int = Field(5, ge=1, le=10, description="Limit must be between 1 and 10")
+
+class Recommendation(BaseModel):
+    title: str
+    authors: str
+    reason: str
+
 
 @APP.post("/api/recommend")
 @limiter.limit("60/minute")
@@ -334,11 +342,22 @@ async def recommend_books(request: Request, body: RecommendRequest):
         recommendations = parse_ollama_json_response(raw_response)
         logging.info(f"DEBUG: Parsed recommendations: {recommendations}")
 
+        # Strictly validate each recommendation using Pydantic
+        valid_recs = []
+        for rec in recommendations:
+            try:
+                validated = Recommendation(**rec)
+                valid_recs.append(validated)
+            except ValidationError as ve:
+                logging.warning(f"Skipping invalid recommendation: {rec} | Error: {ve}")
+        if not valid_recs:
+            raise HTTPException(status_code=502, detail="No valid recommendations received from external service.")
+
         # Now enrich recommendations with IDs by searching DB for each recommended title + authors
         enriched_recs = []
-        for rec in recommendations:
-            rec_title = rec.get("title", "").strip()
-            rec_authors = rec.get("authors", "").strip()
+        for rec in valid_recs:
+            rec_title = rec.title.strip()
+            rec_authors = rec.authors.strip()
 
             match_query = """
             SELECT
@@ -366,7 +385,7 @@ async def recommend_books(request: Request, body: RecommendRequest):
                 "id": rec_id,
                 "title": rec_title,
                 "authors": rec_authors,
-                "reason": rec.get("reason", "")
+                "reason": rec.reason
             })
 
         return {
