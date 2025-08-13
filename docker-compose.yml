@@ -2,7 +2,7 @@ version: "3.8"
 services:
   app:
     build:
-      context: ./backend
+      context: .
       dockerfile: Dockerfile
     ports:
       - "8000:8000"
@@ -13,5 +13,4 @@ services:
       - OLLAMA_MODEL=${OLLAMA_MODEL}
     volumes:
       - ${CALIBRE_LIBRARY}:/books:ro          # <— mount library at /books
-      - ./frontend:/app/frontend:ro
     restart: unless-stopped

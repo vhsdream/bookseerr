@@ -1,0 +1,13 @@
+{
+  "name": "bookseerr-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "npx babel main.js --out-file main.compiled.js --presets=@babel/preset-react,@babel/preset-env"
+  },
+  "devDependencies": {
+    "@babel/cli": "^7.24.4",
+    "@babel/preset-env": "^7.24.4",
+    "@babel/preset-react": "^7.24.4"
+  }
+}

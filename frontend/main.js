@@ -1,3 +1,8 @@
+// Utility to get CSRF token from cookie
+function getCSRFToken() {
+  const match = document.cookie.match(/(?:^|; )csrftoken=([^;]*)/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
 const { useState, useEffect, useRef } = React;
 
 function App() {
@@ -122,7 +127,10 @@ function App() {
 
     fetch("/api/recommend", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "x-csrf-token": getCSRFToken() || ""
+      },
       body: JSON.stringify({ book_id: selectedBook.id }),
     })
       .then(res => res.json())
@@ -138,42 +146,37 @@ function App() {
   }
 
   return (
-    <div style={styles.app}>
-      <header style={styles.header}>
-        <h1 style={{ margin: 0, color: "#fff" }}>📚 Bookseerr</h1>
+    <div className="app">
+      <header className="header">
+        <h1>📚 Bookseerr</h1>
       </header>
 
-      <main style={styles.main}>
-        <section style={styles.sidebar}>
+      <main className="main">
+        <section className="sidebar">
           <input
             type="search"
             placeholder="Search books by title or author..."
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
-            style={styles.searchBox}
+            className="search-box"
           />
 
-          {loadingBooks && <p style={styles.info}>Loading books...</p>}
-          {error && <p style={styles.error}>{error}</p>}
+          {loadingBooks && <p className="info">Loading books...</p>}
+          {error && <p className="error">{error}</p>}
 
-          <ul style={styles.bookList}>
-            {books.length === 0 && !loadingBooks && <p style={styles.info}>No books found.</p>}
+          <ul className="book-list">
+            {books.length === 0 && !loadingBooks && <p className="info">No books found.</p>}
             {books.map(book => (
               <li
                 key={book.id}
                 onClick={() => selectBook(book)}
-                style={{
-                  ...styles.bookItem,
-                  ...(selectedBook?.id === book.id ? styles.bookItemSelected : {}),
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "10px",
-                }}
+                className={`book-item${selectedBook?.id === book.id ? ' selected' : ''}`}
+                style={{ display: "flex", alignItems: "center", gap: "10px" }}
               >
                 <img
                   src={`/api/cover/${book.id}.jpg`}
                   alt={`${book.title} cover`}
-                  style={{ width: 40, height: 60, objectFit: "cover", borderRadius: 4 }}
+                  className="book-cover"
                   onError={e => { e.target.src = "/placeholder_cover.png"; }}
                 />
                 <div>
@@ -186,7 +189,7 @@ function App() {
 
           {!allLoaded && !loadingBooks && (
             <button
-              style={styles.loadMoreButton}
+              className="load-more-button"
               onClick={() => fetchBooks(offset, searchTerm)}
               disabled={loadingMore}
             >
@@ -195,31 +198,29 @@ function App() {
           )}
         </section>
 
-        <section style={styles.content}>
-          <h2 style={{ borderBottom: "2px solid #6a8caf", paddingBottom: "0.5rem" }}>
+        <section className="content">
+          <h2 className="section-title">
             {selectedBook ? "Book Details" : "Select a book"}
           </h2>
 
-          {!selectedBook && <p style={styles.info}>Click a book on the left to see details here.</p>}
+          {!selectedBook && <p className="info">Click a book on the left to see details here.</p>}
 
           {selectedBook && (
             <>
-              <div style={{ display: "flex", gap: "20px", alignItems: "flex-start" }}>
-                <div style={{ textAlign: "center" }}>
+              <div className="details-flex">
+                <div className="cover-center">
                   <img
                     src={`/api/cover/${selectedBook.id}.jpg`}
                     alt={`${selectedBook.title} cover`}
-                    style={{ width: 120, height: 180, objectFit: "cover", borderRadius: 4, cursor: "pointer", transition: "transform 0.3s" }}
+                    className="cover-large"
                     onClick={() => setIsCoverOpen(true)}
                     onError={e => { e.target.src = "/placeholder_cover.png"; }}
-                    onMouseEnter={e => e.currentTarget.style.transform = "scale(1.05)"}
-                    onMouseLeave={e => e.currentTarget.style.transform = "scale(1)"}
                   />
-                  <small style={{ display: "block", marginTop: 6, color: "#555", fontStyle: "italic" }}>
+                  <small className="cover-hint">
                     Click to enlarge
                   </small>
                 </div>
-                <div style={styles.bookDetails}>
+                <div className="book-details">
                   <p><strong>Title:</strong> {selectedBook.title}</p>
                   <p><strong>Authors:</strong> {selectedBook.authors}</p>
                   <p><strong>Tags:</strong> {selectedBook.tags || "None"}</p>
@@ -228,7 +229,7 @@ function App() {
                   <button
                     onClick={getRecommendations}
                     disabled={loadingRecs}
-                    style={styles.button}
+                    className="button"
                   >
                     {loadingRecs ? "Loading recommendations..." : "Get Recommendations"}
                   </button>
@@ -236,29 +237,25 @@ function App() {
               </div>
 
               {recommendations.length > 0 && (
-                <div style={{ marginTop: 20 }}>
+                <div className="recommendations-section">
                   <h3>Recommendations</h3>
-                  <ul style={styles.recommendationsList}>
+                  <ul className="recommendations-list">
                     {recommendations.map((rec, i) => (
                       <li
                         key={i}
-                        style={{
-                          ...styles.recommendationItem,
-                          display: "flex",
-                          gap: "10px",
-                          alignItems: "center",
-                        }}
+                        className="recommendation-item"
+                        style={{ display: "flex", gap: "10px", alignItems: "center" }}
                       >
                         <img
                           src={`/api/cover/${rec.id}.jpg`}
                           alt={`${rec.title} cover`}
-                          style={{ width: 40, height: 60, objectFit: "cover", borderRadius: 4 }}
+                          className="book-cover"
                           onError={e => { e.target.src = "/placeholder_cover.png"; }}
                         />
                         <div>
                           <strong>{rec.title}</strong> — {rec.authors}
                           <br />
-                          <em style={{ color: "#555" }}>{rec.reason}</em>
+                          <em className="rec-reason">{rec.reason}</em>
                         </div>
                       </li>
                     ))}
@@ -269,12 +266,12 @@ function App() {
               {isCoverOpen && (
                 <div
                   onClick={() => setIsCoverOpen(false)}
-                  style={styles.modalOverlay}
+                  className="modal-overlay"
                 >
                   <img
                     src={`/api/cover/${selectedBook.id}.jpg`}
                     alt="Large book cover"
-                    style={styles.modalImage}
+                    className="modal-image"
                     onClick={e => e.stopPropagation()}
                     onError={e => { e.target.src = "/placeholder_cover.png"; }}
                   />
@@ -288,165 +285,6 @@ function App() {
   );
 }
 
-const styles = {
-  app: {
-    fontFamily: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif",
-    backgroundColor: "#e3f2fd",
-    minHeight: "100vh",
-    display: "flex",
-    flexDirection: "column",
-  },
-  header: {
-    backgroundColor: "#1565c0",
-    padding: "1rem 2rem",
-    boxShadow: "0 3px 6px rgba(0,0,0,0.1)",
-  },
-  main: {
-    display: "flex",
-    flex: 1,
-    padding: "1rem 2rem",
-    gap: "2rem",
-    flexWrap: "wrap",
-    justifyContent: "center",
-  },
-  sidebar: {
-    flex: "0 0 320px",
-    backgroundColor: "#bbdefb",
-    borderRadius: 8,
-    padding: "1rem",
-    boxShadow: "0 0 8px rgba(0,0,0,0.1)",
-    display: "flex",
-    flexDirection: "column",
-    maxHeight: "80vh",
-    overflowY: "auto",
-  },
-  searchBox: {
-    padding: "0.5rem 0.75rem",
-    borderRadius: 4,
-    border: "1px solid #90caf9",
-    marginBottom: "1rem",
-    fontSize: "1rem",
-    outline: "none",
-    transition: "border-color 0.3s",
-    width: "100%",
-    boxSizing: "border-box",
-  },
-  bookList: {
-    listStyle: "none",
-    padding: 0,
-    margin: 0,
-    overflowY: "auto",
-    flex: 1,
-    borderTop: "1px solid #90caf9",
-    maxHeight: "calc(80vh - 120px)",
-  },
-  bookItem: {
-    padding: "0.75rem 1rem",
-    cursor: "pointer",
-    borderBottom: "1px solid #90caf9",
-    transition: "background-color 0.3s",
-    fontSize: "1.1rem",
-    userSelect: "none",
-  },
-  bookItemSelected: {
-    backgroundColor: "#90caf9",
-    color: "#fff",
-    fontWeight: "600",
-  },
-  loadMoreButton: {
-    marginTop: "1rem",
-    padding: "0.75rem 1.25rem",
-    borderRadius: 5,
-    border: "none",
-    backgroundColor: "#0d47a1",
-    color: "#fff",
-    fontWeight: "600",
-    cursor: "pointer",
-    transition: "background-color 0.3s",
-    width: "100%",
-  },
-  content: {
-    flex: 1,
-    backgroundColor: "#ffffff",
-    borderRadius: 8,
-    padding: "1rem 2rem",
-    boxShadow: "0 0 8px rgba(0,0,0,0.1)",
-    maxHeight: "80vh",
-    overflowY: "auto",
-    minWidth: 0,
-  },
-  bookDetails: {
-    backgroundColor: "#f1f8ff",
-    padding: "1rem",
-    borderRadius: 6,
-    boxShadow: "inset 0 0 5px #cfe1f7",
-  },
-  button: {
-    marginTop: "1rem",
-    padding: "0.75rem 1.5rem",
-    borderRadius: 5,
-    border: "none",
-    backgroundColor: "#1565c0",
-    color: "#fff",
-    fontWeight: "600",
-    cursor: "pointer",
-    transition: "background-color 0.3s",
-    fontSize: "1rem",
-  },
-  recommendationsList: {
-    listStyle: "none",
-    paddingLeft: 0,
-  },
-  recommendationItem: {
-    marginBottom: "1rem",
-    paddingBottom: "0.5rem",
-    borderBottom: "1px solid #ddd",
-  },
-  info: {
-    color: "#555",
-  },
-  error: {
-    color: "#c62828",
-  },
 
-  modalOverlay: {
-    position: "fixed",
-    inset: 0,
-    backgroundColor: "rgba(0,0,0,0.75)",
-    display: "flex",
-    justifyContent: "center",
-    alignItems: "center",
-    zIndex: 9999,
-    cursor: "pointer",
-    animation: "fadeIn 0.3s ease forwards",
-  },
-  modalImage: {
-    maxHeight: "90vh",
-    maxWidth: "90vw",
-    borderRadius: 8,
-    boxShadow: "0 0 15px black",
-    cursor: "auto",
-    animation: "scaleUp 0.3s ease forwards",
-  },
-
-  // Animations keyframes added inline using style tag below
-};
-
-// Add keyframe animations globally using a style element
-const styleSheet = `
-@keyframes fadeIn {
-  from {opacity: 0;}
-  to {opacity: 1;}
-}
-@keyframes scaleUp {
-  from {transform: scale(0.8);}
-  to {transform: scale(1);}
-}
-`;
-
-// Inject styles for animations once
-const styleTag = document.createElement("style");
-styleTag.textContent = styleSheet;
-document.head.appendChild(styleTag);
 
 ReactDOM.createRoot(document.getElementById("root")).render(<App />);

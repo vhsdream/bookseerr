@@ -6,6 +6,8 @@ import httpx
 import sqlite3
 import asyncio
 import logging
+from starlette.responses import JSONResponse
+import secrets
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field, ValidationError
 from fastapi.responses import FileResponse
@@ -27,8 +29,8 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers['Content-Security-Policy'] = (
             "default-src 'self'; "
             "img-src 'self' data:; "
-            "script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net; "
-            "style-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net; "
+            "script-src 'self' https://unpkg.com https://cdn.jsdelivr.net; "
+            "style-src 'self' https://unpkg.com https://cdn.jsdelivr.net; "
             "connect-src 'self'; "
             "font-src 'self' data:; "
         )
@@ -37,6 +39,23 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             response.headers['Strict-Transport-Security'] = 'max-age=63072000; includeSubDomains; preload'
         return response
 
+CSRF_TOKEN_HEADER = "x-csrf-token"
+CSRF_COOKIE_NAME = "csrftoken"
+
+class CSRFMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request, call_next):
+        # Only protect state-changing methods
+        if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+            cookie_token = request.cookies.get(CSRF_COOKIE_NAME)
+            header_token = request.headers.get(CSRF_TOKEN_HEADER)
+            if not cookie_token or not header_token or cookie_token != header_token:
+                return JSONResponse({"detail": "CSRF token missing or invalid."}, status_code=403)
+        # For GET, set CSRF cookie if not present
+        response = await call_next(request)
+        if request.method == "GET" and not request.cookies.get(CSRF_COOKIE_NAME):
+            token = secrets.token_urlsafe(32)
+            response.set_cookie(CSRF_COOKIE_NAME, token, httponly=False, samesite="Lax")
+        return response
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
 OLLAMA_SERVER_URL = os.environ.get("OLLAMA_SERVER_URL", "http://127.0.0.1:11434")
@@ -48,6 +67,7 @@ TIMEOUT_SECONDS = 30
 APP = FastAPI(title="Calibre → Ollama Recommender")
 # Add security headers middleware
 APP.add_middleware(SecurityHeadersMiddleware)
+APP.add_middleware(CSRFMiddleware)
 # Add rate limiter
 limiter = Limiter(key_func=get_remote_address)
 APP.state.limiter = limiter
@@ -358,7 +378,10 @@ async def recommend_books(request: Request, body: RecommendRequest):
         raise HTTPException(status_code=500, detail="Failed to get recommendations")
 
 
+import glob
+import sys
 if not os.path.exists(FRONTEND_DIR):
     raise RuntimeError(f"Frontend directory '{FRONTEND_DIR}' does not exist inside container")
 
+# Ensure static files mount is last
 APP.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
