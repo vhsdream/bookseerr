@@ -1,3 +1,4 @@
+
 import os
 import re
 import json
@@ -5,7 +6,7 @@ import httpx
 import sqlite3
 import asyncio
 import logging
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field, ValidationError
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -14,6 +15,28 @@ from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 
+# Security headers middleware
+from starlette.middleware.base import BaseHTTPMiddleware
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request, call_next):
+        response = await call_next(request)
+        response.headers['X-Frame-Options'] = 'DENY'
+        response.headers['X-Content-Type-Options'] = 'nosniff'
+        response.headers['Referrer-Policy'] = 'same-origin'
+        response.headers['Content-Security-Policy'] = (
+            "default-src 'self'; "
+            "img-src 'self' data:; "
+            "script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net; "
+            "style-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net; "
+            "connect-src 'self'; "
+            "font-src 'self' data:; "
+        )
+        # Only set HSTS if running behind HTTPS
+        if request.url.scheme == 'https':
+            response.headers['Strict-Transport-Security'] = 'max-age=63072000; includeSubDomains; preload'
+        return response
+
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
 OLLAMA_SERVER_URL = os.environ.get("OLLAMA_SERVER_URL", "http://127.0.0.1:11434")
@@ -21,7 +44,10 @@ OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "gemma3:27b")
 
 MAX_RETRIES = 3
 TIMEOUT_SECONDS = 30
+
 APP = FastAPI(title="Calibre → Ollama Recommender")
+# Add security headers middleware
+APP.add_middleware(SecurityHeadersMiddleware)
 # Add rate limiter
 limiter = Limiter(key_func=get_remote_address)
 APP.state.limiter = limiter
