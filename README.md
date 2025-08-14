@@ -35,6 +35,13 @@ Inspired by [**Jellyseerr**](https://github.com/fallenbagel/jellyseerr), it feat
    ```
 4. Access the frontend at [http://localhost:8000](http://localhost:8000) (default port).
 
+## Pre-built image
+A pre-built docker image is also available:
+
+```bash
+docker pull registry.bertorello.info/library/bookseerr:latest
+```
+
 ## Contributing
 Pull requests and issues are welcome! Please follow best practices and provide clear commit messages.
 
