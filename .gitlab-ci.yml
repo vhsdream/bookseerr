@@ -16,4 +16,4 @@ build-bookseerr-image:
       --destination "registry.bertorello.info/library/bookseerr:latest"
   rules:
     - changes:
-      - ./**/*
+      - '**/*'
