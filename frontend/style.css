@@ -37,6 +37,7 @@
 .rec-reason {
   color: #555;
 }
+
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -53,6 +54,20 @@
   max-width: 90vw;
   border-radius: 8px;
   box-shadow: 0 0 15px black;
+  cursor: auto;
+  animation: scaleUp 0.3s ease forwards;
+}
+
+/* LLM warning modal */
+.llm-warning-modal {
+  background: #fffbe7;
+  border: 2px solid #c62828;
+  border-radius: 12px;
+  box-shadow: 0 0 24px #0008;
+  padding: 2.5em 2em 2em 2em;
+  max-width: 90vw;
+  width: 400px;
+  text-align: center;
   cursor: auto;
   animation: scaleUp 0.3s ease forwards;
 }
