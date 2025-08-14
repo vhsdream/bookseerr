@@ -73,7 +73,7 @@ limiter = Limiter(key_func=get_remote_address)
 APP.state.limiter = limiter
 APP.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
-c = os.environ.get("CALIBRE_DB_PATH", "/books/metadata.db")
+CALIBRE_DB_PATH = os.environ.get("CALIBRE_DB_PATH", "/books/metadata.db")
 FRONTEND_DIR = os.environ.get("FRONTEND_DIR", "/app/frontend")
 
 def build_ollama_prompt(book):
