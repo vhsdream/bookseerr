@@ -234,6 +234,13 @@ body, html, #root {
   color: #c62828;
 }
 
+/* Warning message */
+.warning-message {
+  text-align: center;
+  margin-top: 20px;
+  color: #c62828;
+  font-size: 1.2rem;
+}
 /* --- Mobile Responsive Styles --- */
 
 @media (max-width: 600px) {
