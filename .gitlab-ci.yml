@@ -1,0 +1,19 @@
+stages:
+  - build
+
+build-bookseerr-image:
+  stage: build
+  image:
+    name: gcr.io/kaniko-project/executor:debug
+    entrypoint: [""]
+  script:
+    - mkdir -p /kaniko/.docker
+    - echo "{\"auths\":{\"registry.bertorello.info\":{\"username\":\"robot$kaniko\",\"password\":\"xGbyOwc05mJyoLGgPHfAueAcV4x7GBOz\",\"auth\":\"cm9ib3Qka2FuaWtvOnhHYnlPd2MwNW1KeW9MR2dQSGZBdWVBY1Y0eDdHQk96\"}}}" > /kaniko/.docker/config.json
+    - >-
+      /kaniko/executor
+      --context "${CI_PROJECT_DIR}/"
+      --dockerfile "${CI_PROJECT_DIR}/Dockerfile"
+      --destination "registry.bertorello.info/library/bookseerr:latest"
+  rules:
+    - changes:
+      - ./**/*
