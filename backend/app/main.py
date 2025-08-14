@@ -73,7 +73,7 @@ limiter = Limiter(key_func=get_remote_address)
 APP.state.limiter = limiter
 APP.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
-CALIBRE_DB_PATH = os.environ.get("CALIBRE_DB_PATH", "/books/metadata.db")
+c = os.environ.get("CALIBRE_DB_PATH", "/books/metadata.db")
 FRONTEND_DIR = os.environ.get("FRONTEND_DIR", "/app/frontend")
 
 def build_ollama_prompt(book):
@@ -159,7 +159,7 @@ def get_conn():
     if not hasattr(APP.state, "db_conn") or APP.state.db_conn is None:
         if not os.path.exists(CALIBRE_DB_PATH):
             raise FileNotFoundError(f"Calibre DB not found at {CALIBRE_DB_PATH}")
-        conn = sqlite3.connect(CALIBRE_DB_PATH, check_same_thread=False)
+        conn = sqlite3.connect(CALIBRE_DB_PATH+"?mode=ro", check_same_thread=False)
         conn.row_factory = sqlite3.Row
         APP.state.db_conn = conn
     return APP.state.db_conn
