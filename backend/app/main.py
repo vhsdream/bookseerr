@@ -159,7 +159,7 @@ def get_conn():
     if not hasattr(APP.state, "db_conn") or APP.state.db_conn is None:
         if not os.path.exists(CALIBRE_DB_PATH):
             raise FileNotFoundError(f"Calibre DB not found at {CALIBRE_DB_PATH}")
-        conn = sqlite3.connect(CALIBRE_DB_PATH+"?mode=ro", check_same_thread=False)
+        conn = sqlite3.connect(CALIBRE_DB_PATH, check_same_thread=False)
         conn.row_factory = sqlite3.Row
         APP.state.db_conn = conn
     return APP.state.db_conn
