@@ -58,6 +58,35 @@
   animation: scaleUp 0.3s ease forwards;
 }
 
+/* Footer styles */
+.site-footer {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  background: #181c24;
+  color: #f1f1f1;
+  font-size: 0.98rem;
+  text-align: center;
+  padding: 0.7em 0 0.7em 0;
+  border-top: 1px solid #232733;
+  margin-top: 0;
+  box-shadow: 0 -2px 8px rgba(0,0,0,0.12);
+  z-index: 1000;
+  white-space: nowrap;
+  overflow-x: auto;
+}
+.site-footer a {
+  color: #7ec3fa;
+  text-decoration: none;
+  transition: color 0.2s;
+  margin: 0 0.7em;
+}
+.site-footer a:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+
 /* LLM warning modal */
 .llm-warning-modal {
   background: #fffbe7;
