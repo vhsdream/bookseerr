@@ -35,25 +35,6 @@ Inspired by [**Jellyseerr**](https://github.com/fallenbagel/jellyseerr), it feat
    ```
 4. Access the frontend at [http://localhost:8000](http://localhost:8000) (default port).
 
-### Backend
-- Located in `backend/app/main.py`
-- Python dependencies in `backend/app/requirements.txt`
-- Dockerfile for backend setup in `backend/Dockerfile`
-
-### Frontend
-- Static files in `frontend/`
-- Main entry: `index.html`
-- JavaScript: `main.js`
-- Styles: `style.css`
-
-## Development
-- Edit frontend files in `frontend/`
-- Edit backend API in `backend/app/main.py`
-- Rebuild containers after code changes:
-  ```bash
-  docker compose up --build
-  ```
-
 ## Contributing
 Pull requests and issues are welcome! Please follow best practices and provide clear commit messages.
 
