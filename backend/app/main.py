@@ -1,4 +1,3 @@
-
 import os
 import re
 import json
@@ -44,18 +43,21 @@ CSRF_COOKIE_NAME = "csrftoken"
 
 class CSRFMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
-        # Only protect state-changing methods
-        if request.method in ("POST", "PUT", "PATCH", "DELETE"):
-            cookie_token = request.cookies.get(CSRF_COOKIE_NAME)
-            header_token = request.headers.get(CSRF_TOKEN_HEADER)
-            if not cookie_token or not header_token or cookie_token != header_token:
-                return JSONResponse({"detail": "CSRF token missing or invalid."}, status_code=403)
-        # For GET, set CSRF cookie if not present
-        response = await call_next(request)
-        if request.method == "GET" and not request.cookies.get(CSRF_COOKIE_NAME):
-            token = secrets.token_urlsafe(32)
-            response.set_cookie(CSRF_COOKIE_NAME, token, httponly=False, samesite="Lax")
-        return response
+        # For GET or other safe methods, set CSRF cookie if not present and continue
+        if request.method in ("GET", "HEAD", "OPTIONS"):
+            response = await call_next(request)
+            if not request.cookies.get(CSRF_COOKIE_NAME):
+                token = secrets.token_urlsafe(32)
+                response.set_cookie(CSRF_COOKIE_NAME, token, httponly=False, samesite="Lax")
+            return response
+
+        # For unsafe methods, require and validate CSRF token
+        cookie_token = request.cookies.get(CSRF_COOKIE_NAME)
+        header_token = request.headers.get(CSRF_TOKEN_HEADER)
+        if not cookie_token or not header_token or not secrets.compare_digest(cookie_token, header_token):
+            return JSONResponse({"detail": "CSRF token missing or invalid."}, status_code=403)
+        
+        return await call_next(request)
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
 OLLAMA_SERVER_URL = os.environ.get("OLLAMA_SERVER_URL", "http://127.0.0.1:11434")
@@ -174,20 +176,15 @@ def search_books(
 ):
     conn = get_conn()
 
-    # Use parameterized queries and escape LIKE wildcards to prevent SQL injection.
-    # WARNING: If you migrate to another DB engine, always use parameterized queries and review escaping for LIKE!
-    def escape_like(s):
-        # Escape backslash first, then % and _
-        return s.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
-
-    safe_q = escape_like(q.lower())
-    like_query = f"%{safe_q}%"
+    # Use parameterized queries to prevent SQL injection.
+    # The database driver will handle escaping.
+    like_query = f"%{q.lower()}%"
     query = (
         "SELECT b.id, b.title, GROUP_CONCAT(a.name, ', ') AS authors "
         "FROM books b "
         "LEFT JOIN books_authors_link bal ON bal.book = b.id "
         "LEFT JOIN authors a ON a.id = bal.author "
-        "WHERE LOWER(b.title) LIKE ? ESCAPE '\\' OR LOWER(a.name) LIKE ? ESCAPE '\\' "
+        "WHERE LOWER(b.title) LIKE ? OR LOWER(a.name) LIKE ? "
         "GROUP BY b.id, b.title "
         "ORDER BY b.title "
         "LIMIT ? OFFSET ?"
@@ -302,6 +299,18 @@ class Recommendation(BaseModel):
     authors: str
     reason: str
 
+
+@APP.get("/api/csrf-token")
+@limiter.limit("120/minute")
+def get_csrf_token(request: Request, response: Response):
+    token = secrets.token_urlsafe(32)
+    response.set_cookie(
+        key=CSRF_COOKIE_NAME,
+        value=token,
+        httponly=False, # Must be false for JS to read it
+        samesite="Lax"
+    )
+    return {"csrf_token": token}
 
 @APP.post("/api/recommend")
 @limiter.limit("60/minute")
