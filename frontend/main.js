@@ -1,8 +1,3 @@
-// Utility to get CSRF token from cookie
-function getCSRFToken() {
-  const match = document.cookie.match(/(?:^|; )csrftoken=([^;]*)/);
-  return match ? decodeURIComponent(match[1]) : null;
-}
 const { useState, useEffect, useRef } = React;
 
 function App() {
@@ -20,11 +15,17 @@ function App() {
   const [allLoaded, setAllLoaded] = useState(false);
   const [isCoverOpen, setIsCoverOpen] = useState(false);
   const [showWarning, setShowWarning] = useState(false);
+  const [csrfToken, setCsrfToken] = useState(null);
 
   const searchTimeoutRef = useRef(null);
 
-  // Show warning modal on first visit
+  // Show warning modal on first visit and fetch CSRF token
   useEffect(() => {
+    fetch('/api/csrf-token')
+      .then(res => res.json())
+      .then(data => setCsrfToken(data.csrf_token))
+      .catch(() => setError("Could not initialize app security. Please refresh the page."));
+      
     if (!localStorage.getItem("llm_warning_shown")) {
       setShowWarning(true);
     }
@@ -133,7 +134,7 @@ function App() {
   }
 
   function getRecommendations() {
-    if (!selectedBook) return;
+    if (!selectedBook || !csrfToken) return;
     setLoadingRecs(true);
     setRecommendations([]);
     setError(null);
@@ -142,18 +143,22 @@ function App() {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "x-csrf-token": getCSRFToken() || ""
+        "x-csrf-token": csrfToken
       },
       body: JSON.stringify({ book_id: selectedBook.id }),
     })
-      .then(res => res.json())
+      .then(res => {
+        if (!res.ok) {
+          return res.json().then(err => { throw new Error(err.detail || "Failed to get recommendations") });
+        }
+        return res.json();
+      })
       .then(data => {
-        if (data.error) throw new Error(data.error);
         setRecommendations(data.result || []);
         setLoadingRecs(false);
       })
-      .catch(() => {
-        setError("Failed to get recommendations");
+      .catch((err) => {
+        setError(err.message);
         setLoadingRecs(false);
       });
   }
