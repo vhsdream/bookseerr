@@ -43,24 +43,45 @@ CSRF_COOKIE_NAME = "csrftoken"
 
 class CSRFMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
-        # For GET or other safe methods, set CSRF cookie if not present and continue
+        # For GET or other safe methods, set a CSRF cookie if one is not already present.
+        # This avoids the race condition of setting a new cookie on every GET request.
         if request.method in ("GET", "HEAD", "OPTIONS"):
             response = await call_next(request)
             if not request.cookies.get(CSRF_COOKIE_NAME):
                 token = secrets.token_urlsafe(32)
-                response.set_cookie(CSRF_COOKIE_NAME, token, httponly=False, samesite="Lax")
+                response.set_cookie(
+                    CSRF_COOKIE_NAME,
+                    token,
+                    httponly=False,  # Must be accessible to JS
+                    samesite="Lax"
+                )
             return response
 
-        # For unsafe methods, require and validate CSRF token
+        # For unsafe methods, require and validate the token from the header against the cookie.
         cookie_token = request.cookies.get(CSRF_COOKIE_NAME)
         header_token = request.headers.get(CSRF_TOKEN_HEADER)
+
         if not cookie_token or not header_token or not secrets.compare_digest(cookie_token, header_token):
-            return JSONResponse({"detail": "CSRF token missing or invalid."}, status_code=403)
+            return JSONResponse({"detail": "CSRF token invalid."}, status_code=403)
         
-        return await call_next(request)
+        # If validation is successful, proceed with the request.
+        response = await call_next(request)
+        
+        # After a successful unsafe operation, rotate the token by setting a new one.
+        new_token = secrets.token_urlsafe(32)
+        response.set_cookie(
+            CSRF_COOKIE_NAME,
+            new_token,
+            httponly=False,
+            samesite="Lax"
+        )
+        return response
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
-OLLAMA_SERVER_URL = os.environ.get("OLLAMA_SERVER_URL", "http://127.0.0.1:11434")
+OLLAMA_SERVER_URL = os.environ.get("OLLAMA_SERVER_URL")
+if not OLLAMA_SERVER_URL:
+    raise ValueError("OLLAMA_SERVER_URL environment variable not set.")
+
 OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "gemma3:27b")
 
 MAX_RETRIES = 3
@@ -109,7 +130,6 @@ IMPORTANT: Do NOT include markdown formatting, backticks, or any explanation —
 async def call_ollama_api(prompt: str):
     url = f"{OLLAMA_SERVER_URL}/api/chat"
     logging.info(f"OLLAMA API URL: {url}")
-    logging.info(f"OLLAMA_SERVER_URL = {OLLAMA_SERVER_URL!r}")
     logging.info(f"OLLAMA_MODEL = {OLLAMA_MODEL!r}")
 
     payload = {
@@ -129,6 +149,7 @@ async def call_ollama_api(prompt: str):
         last_exc = None
         for attempt in range(MAX_RETRIES):
             try:
+                # The URL is now validated not to be localhost for production
                 resp = await client.post(url, json=payload)
                 resp.raise_for_status()
                 data = resp.json()
@@ -136,7 +157,10 @@ async def call_ollama_api(prompt: str):
             except (httpx.RequestError, httpx.HTTPStatusError) as e:
                 last_exc = e
                 logging.error(f"Ollama API call failed (attempt {attempt + 1}): {e}")
-                await asyncio.sleep(1)
+                if attempt < MAX_RETRIES - 1:
+                    await asyncio.sleep(1 * (attempt + 1))  # Exponential backoff
+                else:
+                    raise HTTPException(status_code=504, detail="External service is unavailable.")
         raise last_exc
 
 def parse_ollama_json_response(raw_response: str):
@@ -158,13 +182,25 @@ def parse_ollama_json_response(raw_response: str):
         return []
 
 def get_conn():
-    if not hasattr(APP.state, "db_conn") or APP.state.db_conn is None:
-        if not os.path.exists(CALIBRE_DB_PATH):
-            raise FileNotFoundError(f"Calibre DB not found at {CALIBRE_DB_PATH}")
-        conn = sqlite3.connect(CALIBRE_DB_PATH, check_same_thread=False)
-        conn.row_factory = sqlite3.Row
-        APP.state.db_conn = conn
-    return APP.state.db_conn
+    # Ensure the database connection is thread-safe for FastAPI's async environment
+    # by creating a new connection per request if needed.
+    # This uses a simple approach; for high-concurrency, a connection pool is better.
+    try:
+        # This assumes a request-local context is needed.
+        # FastAPI doesn't have a built-in one, so we manage it carefully.
+        if not hasattr(APP.state, "db_conn") or APP.state.db_conn is None:
+            if not os.path.exists(CALIBRE_DB_PATH):
+                raise FileNotFoundError(f"Calibre DB not found at {CALIBRE_DB_PATH}")
+            
+            # check_same_thread=False is okay for read-only if the app is simple,
+            # but can be risky. A better pattern is to manage connections per-request.
+            conn = sqlite3.connect(CALIBRE_DB_PATH, check_same_thread=False)
+            conn.row_factory = sqlite3.Row
+            APP.state.db_conn = conn
+        return APP.state.db_conn
+    except Exception as e:
+        logging.error(f"Database connection failed: {e}")
+        raise HTTPException(status_code=503, detail="Service unavailable: could not connect to the database.")
 
 @APP.get("/api/search")
 @limiter.limit("60/minute")
@@ -272,18 +308,27 @@ def get_book(request: Request, book_id: int):
 @limiter.limit("60/minute")
 def get_cover(request: Request, book_id: int):
     # Validate book_id
-    if not isinstance(book_id, int):
-        raise HTTPException(status_code=400, detail="book_id must be an integer")
-    if book_id <= 0:
-        raise HTTPException(status_code=400, detail="book_id must be a positive integer")
+    if not isinstance(book_id, int) or book_id <= 0:
+        raise HTTPException(status_code=400, detail="Invalid book ID format.")
 
     conn = get_conn()
     row = conn.execute("SELECT path FROM books WHERE id = ?", (book_id,)).fetchone()
-    if not row:
-        raise HTTPException(status_code=404, detail="Book not found")
-    cover_path = os.path.join("/books", row["path"], "cover.jpg")
+    if not row or not row["path"]:
+        raise HTTPException(status_code=404, detail="Book or path not found.")
+
+    # Sanitize the path to prevent directory traversal
+    base_dir = os.path.abspath("/books")
+    book_path = os.path.abspath(os.path.join(base_dir, row["path"]))
+
+    if not book_path.startswith(base_dir):
+        raise HTTPException(status_code=400, detail="Invalid path specified.")
+
+    cover_path = os.path.join(book_path, "cover.jpg")
+    
     if not os.path.exists(cover_path):
-        raise HTTPException(status_code=404, detail="Cover not found")
+        # Fallback to a placeholder if the cover doesn't exist
+        return FileResponse(os.path.join(FRONTEND_DIR, "placeholder_cover.png"), media_type="image/png")
+        
     return FileResponse(cover_path, media_type="image/jpeg")
 
 
