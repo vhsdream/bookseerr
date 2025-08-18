@@ -96,8 +96,13 @@ limiter = Limiter(key_func=get_remote_address)
 APP.state.limiter = limiter
 APP.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
-CALIBRE_DB_PATH = os.environ.get("CALIBRE_DB_PATH", "/books/metadata.db")
-FRONTEND_DIR = os.environ.get("FRONTEND_DIR", "/app/frontend")
+CALIBRE_DB_PATH = os.environ.get("CALIBRE_DB_PATH")
+if not CALIBRE_DB_PATH:
+    raise ValueError("CALIBRE_DB_PATH environment variable not set.")
+
+FRONTEND_DIR = os.environ.get("FRONTEND_DIR")
+if not FRONTEND_DIR:
+    raise ValueError("FRONTEND_DIR environment variable not set.")
 
 def build_ollama_prompt(book):
     return f"""
@@ -182,22 +187,14 @@ def parse_ollama_json_response(raw_response: str):
         return []
 
 def get_conn():
-    # Ensure the database connection is thread-safe for FastAPI's async environment
-    # by creating a new connection per request if needed.
-    # This uses a simple approach; for high-concurrency, a connection pool is better.
+    """Creates a new database connection for each request."""
     try:
-        # This assumes a request-local context is needed.
-        # FastAPI doesn't have a built-in one, so we manage it carefully.
-        if not hasattr(APP.state, "db_conn") or APP.state.db_conn is None:
-            if not os.path.exists(CALIBRE_DB_PATH):
-                raise FileNotFoundError(f"Calibre DB not found at {CALIBRE_DB_PATH}")
-            
-            # check_same_thread=False is okay for read-only if the app is simple,
-            # but can be risky. A better pattern is to manage connections per-request.
-            conn = sqlite3.connect(CALIBRE_DB_PATH, check_same_thread=False)
-            conn.row_factory = sqlite3.Row
-            APP.state.db_conn = conn
-        return APP.state.db_conn
+        if not os.path.exists(CALIBRE_DB_PATH):
+            raise FileNotFoundError(f"Calibre DB not found at {CALIBRE_DB_PATH}")
+        
+        conn = sqlite3.connect(CALIBRE_DB_PATH)
+        conn.row_factory = sqlite3.Row
+        return conn
     except Exception as e:
         logging.error(f"Database connection failed: {e}")
         raise HTTPException(status_code=503, detail="Service unavailable: could not connect to the database.")
@@ -214,13 +211,13 @@ def search_books(
 
     # Use parameterized queries to prevent SQL injection.
     # The database driver will handle escaping.
-    like_query = f"%{q.lower()}%"
+    like_query = f"%{q}%"
     query = (
         "SELECT b.id, b.title, GROUP_CONCAT(a.name, ', ') AS authors "
         "FROM books b "
         "LEFT JOIN books_authors_link bal ON bal.book = b.id "
         "LEFT JOIN authors a ON a.id = bal.author "
-        "WHERE LOWER(b.title) LIKE ? OR LOWER(a.name) LIKE ? "
+        "WHERE b.title LIKE ? OR a.name LIKE ? "
         "GROUP BY b.id, b.title "
         "ORDER BY b.title "
         "LIMIT ? OFFSET ?"
@@ -238,13 +235,16 @@ def search_books(
 
 @APP.on_event("shutdown")
 def shutdown():
-    if hasattr(APP.state, "db_conn") and APP.state.db_conn:
-        APP.state.db_conn.close()
-        APP.state.db_conn = None
+    # This is no longer needed as connections are managed per-request
+    pass
 
 @APP.get("/api/books")
 @limiter.limit("60/minute")
-def list_books(request: Request, limit: int = Query(100, ge=1, le=200), offset: int = Query(0, ge=0)):
+def list_books(
+    request: Request,
+    limit: int = Query(100, ge=1, le=200),
+    offset: int = Query(0, ge=0)
+):
     conn = get_conn()
     query = """
     SELECT
@@ -318,7 +318,15 @@ def get_cover(request: Request, book_id: int):
 
     # Sanitize the path to prevent directory traversal
     base_dir = os.path.abspath("/books")
-    book_path = os.path.abspath(os.path.join(base_dir, row["path"]))
+    # The path from the database is relative to the Calibre library folder
+    # which is mounted at /books.
+    book_folder_name = row["path"]
+    
+    # Basic validation on the folder name from the DB
+    if ".." in book_folder_name or book_folder_name.startswith("/"):
+        raise HTTPException(status_code=400, detail="Invalid path component found.")
+
+    book_path = os.path.abspath(os.path.join(base_dir, book_folder_name))
 
     if not book_path.startswith(base_dir):
         raise HTTPException(status_code=400, detail="Invalid path specified.")
