@@ -64,18 +64,9 @@ class CSRFMiddleware(BaseHTTPMiddleware):
         if not cookie_token or not header_token or not secrets.compare_digest(cookie_token, header_token):
             return JSONResponse({"detail": "CSRF token invalid."}, status_code=403)
         
-        # If validation is successful, proceed with the request.
-        response = await call_next(request)
-        
-        # After a successful unsafe operation, rotate the token by setting a new one.
-        new_token = secrets.token_urlsafe(32)
-        response.set_cookie(
-            CSRF_COOKIE_NAME,
-            new_token,
-            httponly=False,
-            samesite="Lax"
-        )
-        return response
+        # If validation is successful, proceed with the request without rotating the token.
+        # The token will remain valid for the duration of the user's session.
+        return await call_next(request)
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
 OLLAMA_SERVER_URL = os.environ.get("OLLAMA_SERVER_URL")
