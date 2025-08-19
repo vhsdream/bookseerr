@@ -292,10 +292,24 @@ function App() {
             ) : (
               <ul style={{listStyle: 'none', padding: 0, margin: 0}}>
                 {queueBooks.map((book, i) => (
-                  <li key={i} style={{padding: '0.5em 0', borderBottom: '1px solid #eee'}}>
-                    <strong>{book.title || book.book_id}</strong><br/>
-                    <small>{book.authors || ''}</small><br/>
-                    <span style={{color: '#888', fontSize: '0.9em'}}>Requested at: {book.requested_at}</span>
+                  <li key={i} style={{padding: '0.5em 0', borderBottom: '1px solid #eee', display: 'flex', alignItems: 'center', gap: '8px'}}>
+                    <div style={{flex: 1}}>
+                      <strong>{book.title || book.book_id}</strong><br/>
+                      <small>{book.authors || ''}</small><br/>
+                      <span style={{color: '#888', fontSize: '0.9em'}}>Requested at: {book.requested_at}</span>
+                    </div>
+                    {book.title && book.authors && (
+                      <a
+                        href={`https://z-library.sk/s/${encodeURIComponent(book.title + ' ' + book.authors)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Search on Z-Library"
+                        style={{marginLeft: '4px', display: 'inline-flex', alignItems: 'center'}}
+                      >
+                        {/* Download arrow icon */}
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1976d2" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14"/><polyline points="19 12 12 19 5 12"/></svg>
+                      </a>
+                    )}
                   </li>
                 ))}
               </ul>
