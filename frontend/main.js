@@ -16,6 +16,7 @@ function App() {
   const [isCoverOpen, setIsCoverOpen] = useState(false);
   const [showWarning, setShowWarning] = useState(false);
   const [csrfToken, setCsrfToken] = useState(null);
+  const [requestedIds, setRequestedIds] = useState([]);
 
   const searchTimeoutRef = useRef(null);
   // Accessibility: refs for modal focus management
@@ -24,13 +25,18 @@ function App() {
   const warningModalRef = useRef(null);
   const warningButtonRef = useRef(null);
 
-  // Show warning modal on first visit and fetch CSRF token
+  // Show warning modal on first visit and fetch CSRF token and requested books
   useEffect(() => {
     fetch('/api/csrf-token')
       .then(res => res.json())
       .then(data => setCsrfToken(data.csrf_token))
       .catch(() => setError("Could not initialize app security. Please refresh the page."));
-      
+
+    fetch('/api/requested')
+      .then(res => res.json())
+      .then(data => setRequestedIds(data.requested || []))
+      .catch(() => setRequestedIds([]));
+
     if (!localStorage.getItem("llm_warning_shown")) {
       setShowWarning(true);
     }
@@ -209,10 +215,39 @@ function App() {
       .then(data => {
         setRecommendations(data.result || []);
         setLoadingRecs(false);
+        // After getting recommendations, refresh requested IDs
+        fetch('/api/requested')
+          .then(res => res.json())
+          .then(data => setRequestedIds(data.requested || []))
+          .catch(() => {});
       })
       .catch((err) => {
         setError(err.message);
         setLoadingRecs(false);
+      });
+  }
+
+  function handleRequestBook(bookId) {
+    if (!csrfToken || !bookId) return;
+  fetch(`/api/request/${encodeURIComponent(bookId)}`, {
+      method: "POST",
+      headers: {
+        "x-csrf-token": csrfToken
+      }
+    })
+      .then(res => {
+        if (!res.ok) {
+          return res.json().then(err => { throw new Error(err.detail || `Failed to request book (HTTP ${res.status})`) });
+        }
+        return res.json();
+      })
+      .then(() => {
+        setRequestedIds(prev => [...prev, bookId]);
+        setError(null);
+      })
+      .catch((err) => {
+        setError(`Request failed: ${err.message}`);
+        alert(`Request failed: ${err.message}`);
       });
   }
 
@@ -368,10 +403,10 @@ function App() {
                               <button
                                 className="button button-request"
                                 style={{ marginLeft: "auto", marginTop: "0.5em" }}
-                                onClick={() => {/* TODO: implement request logic */}}
-                                disabled
+                                onClick={() => handleRequestBook(rec.title + '|' + rec.authors)}
+                                disabled={requestedIds.includes(rec.title + '|' + rec.authors)}
                               >
-                                Request
+                                {requestedIds.includes(rec.title + '|' + rec.authors) ? "Requested" : "Request"}
                               </button>
                             </>
                           )}

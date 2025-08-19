@@ -110,6 +110,27 @@ FRONTEND_DIR = os.environ.get("FRONTEND_DIR")
 if not FRONTEND_DIR:
     raise ValueError("FRONTEND_DIR environment variable not set.")
 
+# Path for writable app data DB (for requests)
+APPDATA_DB_PATH = os.environ.get("APPDATA_DB_PATH", "/app/data/appdata.db")
+
+def get_appdata_conn():
+    """Creates a connection to the writable appdata DB for requests."""
+    try:
+        os.makedirs(os.path.dirname(APPDATA_DB_PATH), exist_ok=True)
+        conn = sqlite3.connect(APPDATA_DB_PATH)
+        conn.row_factory = sqlite3.Row
+        # Create requested_books table if it doesn't exist
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS requested_books (
+                book_id TEXT PRIMARY KEY,
+                requested_at TEXT NOT NULL
+            )
+        """)
+        return conn
+    except Exception as e:
+        logging.error(f"Appdata DB connection failed: {e}")
+        raise HTTPException(status_code=503, detail="Service unavailable: could not connect to the appdata database.")
+
 def build_ollama_prompt(book):
     return f"""
 You are an expert librarian specialized exclusively in books and literary works. Based on the following book, recommend up to 5 other books the user might like.
@@ -192,18 +213,42 @@ def parse_ollama_json_response(raw_response: str):
         logging.error(f"Failed to parse JSON from Ollama: {e}")
         return []
 
+
 def get_conn():
-    """Creates a new database connection for each request."""
+    """Creates a new database connection for Calibre DB (read-only)."""
     try:
         if not os.path.exists(CALIBRE_DB_PATH):
             raise FileNotFoundError(f"Calibre DB not found at {CALIBRE_DB_PATH}")
-        
-        conn = sqlite3.connect(CALIBRE_DB_PATH)
+        conn = sqlite3.connect(f"file:{CALIBRE_DB_PATH}?mode=ro", uri=True)
         conn.row_factory = sqlite3.Row
         return conn
     except Exception as e:
         logging.error(f"Database connection failed: {e}")
         raise HTTPException(status_code=503, detail="Service unavailable: could not connect to the database.")
+# --- Requested Books Endpoints ---
+
+@APP.post("/api/request/{book_id}")
+@limiter.limit("30/minute")
+def request_book(request: Request, book_id: str):
+    if not book_id or not isinstance(book_id, str) or len(book_id) < 1:
+        raise HTTPException(status_code=400, detail="Invalid book ID format.")
+    conn = get_appdata_conn()
+    # Check if already requested
+    row = conn.execute("SELECT 1 FROM requested_books WHERE book_id = ?", (book_id,)).fetchone()
+    if row:
+        raise HTTPException(status_code=409, detail="Book already requested.")
+    # Insert request
+    conn.execute("INSERT INTO requested_books (book_id, requested_at) VALUES (?, datetime('now'))", (book_id,))
+    conn.commit()
+    return {"status": "ok", "book_id": book_id}
+
+@APP.get("/api/requested")
+@limiter.limit("60/minute")
+def get_requested_books(request: Request):
+    conn = get_appdata_conn()
+    rows = conn.execute("SELECT book_id FROM requested_books").fetchall()
+    requested_ids = [row["book_id"] for row in rows]
+    return {"requested": requested_ids}
 
 @APP.get("/api/search")
 @limiter.limit("60/minute")
