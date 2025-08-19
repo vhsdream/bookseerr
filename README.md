@@ -7,6 +7,7 @@ Inspired by [**Jellyseerr**](https://github.com/fallenbagel/jellyseerr), it feat
 ## Features
 - Browse and search for books
 - View book details and cover images
+- Request a missing book / Download a suggested book
 - Responsive web interface
 - Automatic multilanguage support
 - Backend API for book data
