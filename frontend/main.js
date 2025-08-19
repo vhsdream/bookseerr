@@ -191,13 +191,14 @@ function App() {
     setRecommendations([]);
     setError(null);
 
+    const browserLang = navigator.language || navigator.userLanguage || "en";
     fetch("/api/recommend", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "x-csrf-token": csrfToken
       },
-      body: JSON.stringify({ book_id: selectedBook.id }),
+      body: JSON.stringify({ book_id: selectedBook.id, language: browserLang }),
     })
       .then(res => {
         if (!res.ok) {
