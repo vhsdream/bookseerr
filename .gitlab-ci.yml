@@ -6,10 +6,10 @@ build-bookseerr-image:
   image:
     name: gcr.io/kaniko-project/executor:debug
     entrypoint: [""]
-  script:
-    - mkdir -p /kaniko/.docker
-    - echo "{\"auths\":{\"registry.bertorello.info\":{\"username\":\"robot\$kaniko\",\"password\":\"$KANIKO_PASSWORD\"}}}" > /kaniko/.docker/config.json
-    - /kaniko/executor --context "${CI_PROJECT_DIR}/" --dockerfile "${CI_PROJECT_DIR}/Dockerfile" --destination "registry.bertorello.info/library/bookseerr:latest"
+  script: |-
+    mkdir -p /kaniko/.docker
+    echo "{\"auths\":{\"registry.bertorello.info\":{\"auth\":\"$(echo -n robot\$kaniko:$KANIKO_PASSWORD | base64)\"}}}" > /kaniko/.docker/config.json
+    /kaniko/executor --context "${CI_PROJECT_DIR}/" --dockerfile "${CI_PROJECT_DIR}/Dockerfile" --destination "registry.bertorello.info/library/bookseerr:latest"
   rules:
     - changes:
       - '**/*'
