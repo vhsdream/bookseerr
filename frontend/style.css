@@ -269,6 +269,7 @@ body, html, #root {
 }
 
 /* Button */
+
 .button {
   margin-top: 1rem;
   padding: 0.75rem 1.5rem;
@@ -281,6 +282,21 @@ body, html, #root {
   transition: background-color 0.3s;
   font-size: 1rem;
   width: auto;
+}
+
+.button-download {
+  background-color: #43a047;
+  color: #fff;
+}
+.button-download:hover {
+  background-color: #388e3c;
+}
+.button-request {
+  background-color: #ffd600;
+  color: #333;
+}
+.button-request:hover {
+  background-color: #ffe066;
 }
 
 /* Recommendations list */

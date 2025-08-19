@@ -7,6 +7,7 @@ Inspired by [**Jellyseerr**](https://github.com/fallenbagel/jellyseerr), it feat
 ## Features
 - Browse and search for books
 - View book details and cover images
+- Request a missing book / Download a suggested book
 - Responsive web interface
 - Automatic multilanguage support
 - Backend API for book data
@@ -42,6 +43,15 @@ A pre-built docker image is also available:
 ```bash
 docker pull registry.bertorello.info/library/bookseerr:latest
 ```
+
+## PERSISTENCE
+The requests db is stored in:
+
+```bash
+/app/data/appdata.db
+```
+
+mount a correct volume in your deploy
 
 ## Contributing
 Pull requests and issues are welcome! Please follow best practices and provide clear commit messages.

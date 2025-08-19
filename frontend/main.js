@@ -1,6 +1,22 @@
 const { useState, useEffect, useRef } = React;
 
 function App() {
+  const [showQueue, setShowQueue] = useState(false);
+  const [queueBooks, setQueueBooks] = useState([]);
+
+  // Fetch queue books from backend
+  function fetchQueueBooks() {
+    fetch('/api/requested?details=1')
+      .then(res => res.json())
+      .then(data => setQueueBooks(data.books || []))
+      .catch(() => setQueueBooks([]));
+  }
+
+  // Toggle queue dropdown
+  function toggleQueue() {
+    if (!showQueue) fetchQueueBooks();
+    setShowQueue(v => !v);
+  }
 
   const PAGE_SIZE = 50;
   const [books, setBooks] = useState([]);
@@ -16,6 +32,7 @@ function App() {
   const [isCoverOpen, setIsCoverOpen] = useState(false);
   const [showWarning, setShowWarning] = useState(false);
   const [csrfToken, setCsrfToken] = useState(null);
+  const [requestedIds, setRequestedIds] = useState([]);
 
   const searchTimeoutRef = useRef(null);
   // Accessibility: refs for modal focus management
@@ -24,21 +41,29 @@ function App() {
   const warningModalRef = useRef(null);
   const warningButtonRef = useRef(null);
 
-  // Show warning modal on first visit and fetch CSRF token
+  // Show warning modal on first visit and fetch CSRF token and requested books
   useEffect(() => {
     fetch('/api/csrf-token')
       .then(res => res.json())
       .then(data => setCsrfToken(data.csrf_token))
       .catch(() => setError("Could not initialize app security. Please refresh the page."));
-      
-    if (!localStorage.getItem("llm_warning_shown")) {
+
+    fetch('/api/requested')
+      .then(res => res.json())
+      .then(data => setRequestedIds(data.requested || []))
+      .catch(() => setRequestedIds([]));
+
+    // Only show modal if not previously acknowledged
+    if (!window.localStorage.getItem("llm_warning_shown")) {
       setShowWarning(true);
+    } else {
+      setShowWarning(false);
     }
   }, []);
 
   function closeWarning() {
-    setShowWarning(false);
-    localStorage.setItem("llm_warning_shown", "1");
+  setShowWarning(false);
+  window.localStorage.setItem("llm_warning_shown", "1");
   }
 
   // Preload large cover image when selectedBook changes
@@ -209,6 +234,11 @@ function App() {
       .then(data => {
         setRecommendations(data.result || []);
         setLoadingRecs(false);
+        // After getting recommendations, refresh requested IDs
+        fetch('/api/requested')
+          .then(res => res.json())
+          .then(data => setRequestedIds(data.requested || []))
+          .catch(() => {});
       })
       .catch((err) => {
         setError(err.message);
@@ -216,8 +246,63 @@ function App() {
       });
   }
 
+  function handleRequestBook(bookId) {
+    if (!csrfToken || !bookId) return;
+  fetch(`/api/request/${encodeURIComponent(bookId)}`, {
+      method: "POST",
+      headers: {
+        "x-csrf-token": csrfToken
+      }
+    })
+      .then(res => {
+        if (!res.ok) {
+          return res.json().then(err => { throw new Error(err.detail || `Failed to request book (HTTP ${res.status})`) });
+        }
+        return res.json();
+      })
+      .then(() => {
+        setRequestedIds(prev => [...prev, bookId]);
+        setError(null);
+      })
+      .catch((err) => {
+        setError(`Request failed: ${err.message}`);
+        alert(`Request failed: ${err.message}`);
+      });
+  }
+
   return (
     <>
+      {/* Queue Icon and Dropdown */}
+      <div style={{position: 'fixed', top: 24, right: 32, zIndex: 10001}}>
+        <button
+          className="queue-icon"
+          aria-label="Show requests queue"
+          onClick={toggleQueue}
+          style={{
+            width: 48, height: 48, borderRadius: '50%', background: '#fff', boxShadow: '0 2px 8px #0002', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28, color: '#1976d2', position: 'relative'
+          }}
+        >
+          <span style={{fontSize: 28}}>🕑</span>
+        </button>
+        {showQueue && (
+          <div className="queue-dropdown" style={{position: 'absolute', top: 56, right: 0, minWidth: 320, background: '#fff', borderRadius: 12, boxShadow: '0 4px 24px #0003', padding: '1em', maxHeight: 400, overflowY: 'auto'}}>
+            <h3 style={{marginTop: 0, marginBottom: '0.5em', fontWeight: 600, fontSize: '1.1em'}}>Requests Queue</h3>
+            {queueBooks.length === 0 ? (
+              <p style={{color: '#888'}}>No requests yet.</p>
+            ) : (
+              <ul style={{listStyle: 'none', padding: 0, margin: 0}}>
+                {queueBooks.map((book, i) => (
+                  <li key={i} style={{padding: '0.5em 0', borderBottom: '1px solid #eee'}}>
+                    <strong>{book.title || book.book_id}</strong><br/>
+                    <small>{book.authors || ''}</small><br/>
+                    <span style={{color: '#888', fontSize: '0.9em'}}>Requested at: {book.requested_at}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
       {showWarning && (
         <div className="modal-overlay" style={{zIndex: 10000}} role="dialog" aria-modal="true" aria-label="Warning dialog" ref={warningModalRef}>
           <div className="llm-warning-modal" onClick={e => e.stopPropagation()}>
@@ -330,22 +415,51 @@ function App() {
                         <li
                           key={i}
                           className="recommendation-item"
-                          style={{ display: "flex", gap: "10px", alignItems: "center" }}
+                          style={{ display: "flex", gap: "16px", alignItems: "flex-start", padding: "12px 0" }}
                         >
-                          <img
-                            src={`/api/cover/${rec.id}.jpg`}
-                            alt={rec.title ? `${rec.title} cover` : `Book cover`}
-                            className="book-cover"
-                            onError={e => {
-                              e.target.src = "/placeholder_cover.png";
-                              e.target.alt = rec.title ? `No cover available for ${rec.title}` : "No cover available";
-                            }}
-                          />
-                          <div>
-                            <strong>{rec.title}</strong> — {rec.authors}
-                            <br />
-                            <em className="rec-reason">{rec.reason}</em>
-                          </div>
+                          {rec.id ? (
+                            <>
+                              <img
+                                src={`/api/cover/${rec.id}.jpg`}
+                                alt={rec.title ? `${rec.title} cover` : `Book cover`}
+                                className="book-cover"
+                                style={{ flexShrink: 0 }}
+                                onError={e => {
+                                  e.target.src = "/placeholder_cover.png";
+                                  e.target.alt = rec.title ? `No cover available for ${rec.title}` : "No cover available";
+                                }}
+                              />
+                              <div style={{ flex: 1 }}>
+                                <strong>{rec.title}</strong> — {rec.authors}
+                                <br />
+                                <em className="rec-reason">{rec.reason}</em>
+                              </div>
+                              <a
+                                href={`/api/download/${rec.id}`}
+                                className="button button-download"
+                                style={{ marginLeft: "auto", marginTop: "0.5em" }}
+                                download
+                              >
+                                Download
+                              </a>
+                            </>
+                          ) : (
+                            <>
+                              <div style={{ flex: 1 }}>
+                                <strong>{rec.title}</strong> — {rec.authors}
+                                <br />
+                                <em className="rec-reason">{rec.reason}</em>
+                              </div>
+                              <button
+                                className="button button-request"
+                                style={{ marginLeft: "auto", marginTop: "0.5em" }}
+                                onClick={() => handleRequestBook(rec.title + '|' + rec.authors)}
+                                disabled={requestedIds.includes(rec.title + '|' + rec.authors)}
+                              >
+                                {requestedIds.includes(rec.title + '|' + rec.authors) ? "Requested" : "Request"}
+                              </button>
+                            </>
+                          )}
                         </li>
                       ))}
                     </ul>

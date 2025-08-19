@@ -1,3 +1,4 @@
+
 import os
 import re
 import json
@@ -67,6 +68,20 @@ class CSRFMiddleware(BaseHTTPMiddleware):
         # If validation is successful, proceed with the request without rotating the token.
         # The token will remain valid for the duration of the user's session.
         return await call_next(request)
+
+APP = FastAPI(title="Calibre → Ollama Recommender")
+# Add security headers middleware
+APP.add_middleware(SecurityHeadersMiddleware)
+APP.add_middleware(CSRFMiddleware)
+# Add rate limiter
+limiter = Limiter(key_func=get_remote_address)
+APP.state.limiter = limiter
+APP.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+# Debug endpoint to confirm running code
+@APP.get("/api/debug-alive")
+def debug_alive():
+    return {"status": "alive", "message": "This is the running FastAPI instance."}
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
 OLLAMA_SERVER_URL = os.environ.get("OLLAMA_SERVER_URL")
@@ -94,6 +109,27 @@ if not CALIBRE_DB_PATH:
 FRONTEND_DIR = os.environ.get("FRONTEND_DIR")
 if not FRONTEND_DIR:
     raise ValueError("FRONTEND_DIR environment variable not set.")
+
+# Path for writable app data DB (for requests)
+APPDATA_DB_PATH = os.environ.get("APPDATA_DB_PATH", "/app/data/appdata.db")
+
+def get_appdata_conn():
+    """Creates a connection to the writable appdata DB for requests."""
+    try:
+        os.makedirs(os.path.dirname(APPDATA_DB_PATH), exist_ok=True)
+        conn = sqlite3.connect(APPDATA_DB_PATH)
+        conn.row_factory = sqlite3.Row
+        # Create requested_books table if it doesn't exist
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS requested_books (
+                book_id TEXT PRIMARY KEY,
+                requested_at TEXT NOT NULL
+            )
+        """)
+        return conn
+    except Exception as e:
+        logging.error(f"Appdata DB connection failed: {e}")
+        raise HTTPException(status_code=503, detail="Service unavailable: could not connect to the appdata database.")
 
 def build_ollama_prompt(book):
     return f"""
@@ -177,18 +213,62 @@ def parse_ollama_json_response(raw_response: str):
         logging.error(f"Failed to parse JSON from Ollama: {e}")
         return []
 
+
 def get_conn():
-    """Creates a new database connection for each request."""
+    """Creates a new database connection for Calibre DB (read-only)."""
     try:
         if not os.path.exists(CALIBRE_DB_PATH):
             raise FileNotFoundError(f"Calibre DB not found at {CALIBRE_DB_PATH}")
-        
-        conn = sqlite3.connect(CALIBRE_DB_PATH)
+        conn = sqlite3.connect(f"file:{CALIBRE_DB_PATH}?mode=ro", uri=True)
         conn.row_factory = sqlite3.Row
         return conn
     except Exception as e:
         logging.error(f"Database connection failed: {e}")
         raise HTTPException(status_code=503, detail="Service unavailable: could not connect to the database.")
+# --- Requested Books Endpoints ---
+
+@APP.post("/api/request/{book_id}")
+@limiter.limit("30/minute")
+def request_book(request: Request, book_id: str):
+    if not book_id or not isinstance(book_id, str) or len(book_id) < 1:
+        raise HTTPException(status_code=400, detail="Invalid book ID format.")
+    conn = get_appdata_conn()
+    # Check if already requested
+    row = conn.execute("SELECT 1 FROM requested_books WHERE book_id = ?", (book_id,)).fetchone()
+    if row:
+        raise HTTPException(status_code=409, detail="Book already requested.")
+    # Insert request
+    conn.execute("INSERT INTO requested_books (book_id, requested_at) VALUES (?, datetime('now'))", (book_id,))
+    conn.commit()
+    return {"status": "ok", "book_id": book_id}
+
+@APP.get("/api/requested")
+@limiter.limit("60/minute")
+@APP.get("/api/requested")
+@limiter.limit("60/minute")
+def get_requested_books(request: Request, details: bool = Query(False)):
+    conn = get_appdata_conn()
+    if details:
+        rows = conn.execute("SELECT book_id, requested_at FROM requested_books ORDER BY requested_at DESC").fetchall()
+        books = []
+        for row in rows:
+            # Try to parse title/authors from book_id if possible
+            book_id = row["book_id"]
+            title, authors = None, None
+            if "|" in book_id:
+                parts = book_id.split("|", 1)
+                title, authors = parts[0], parts[1]
+            books.append({
+                "book_id": book_id,
+                "title": title,
+                "authors": authors,
+                "requested_at": row["requested_at"]
+            })
+        return {"books": books}
+    else:
+        rows = conn.execute("SELECT book_id FROM requested_books").fetchall()
+        requested_ids = [row["book_id"] for row in rows]
+        return {"requested": requested_ids}
 
 @APP.get("/api/search")
 @limiter.limit("60/minute")
@@ -463,8 +543,113 @@ async def recommend_books(request: Request, body: RecommendRequest):
 
 import glob
 import sys
+
 if not os.path.exists(FRONTEND_DIR):
     raise RuntimeError(f"Frontend directory '{FRONTEND_DIR}' does not exist inside container")
 
+# Download endpoint for .epub files
+@APP.get("/api/download/{book_id}")
+@limiter.limit("30/minute")
+def download_epub(request: Request, book_id: int):
+    print(f"[DEBUG] /api/download/{book_id} endpoint called")
+    if not isinstance(book_id, int) or book_id <= 0:
+        raise HTTPException(status_code=400, detail="Invalid book ID format.")
+
+    conn = get_conn()
+    row = conn.execute("SELECT path FROM books WHERE id = ?", (book_id,)).fetchone()
+    debug_lines = []
+    debug_lines.append(f"Download requested for book_id={book_id}")
+    logging.info(f"Download requested for book_id={book_id}")
+    if not row:
+        logging.error(f"Book id {book_id} not found in DB.")
+        raise HTTPException(status_code=404, detail="Book not found.")
+    if not row["path"]:
+        logging.error(f"Book id {book_id} has no path in DB.")
+        raise HTTPException(status_code=404, detail="Book path not found.")
+
+    base_dir = os.path.abspath("/books")
+    book_folder_name = row["path"]
+    debug_lines.append(f"Book id {book_id} path from DB: {book_folder_name}")
+    logging.info(f"Book id {book_id} path from DB: {book_folder_name}")
+    if ".." in book_folder_name or book_folder_name.startswith("/"):
+        logging.error(f"Book id {book_id} has invalid path component: {book_folder_name}")
+        raise HTTPException(status_code=400, detail="Invalid path component found.")
+    book_path = os.path.abspath(os.path.join(base_dir, book_folder_name))
+    debug_lines.append(f"Resolved book path for book_id={book_id}: {book_path}")
+    logging.info(f"Resolved book path for book_id={book_id}: {book_path}")
+    if not book_path.startswith(base_dir):
+        logging.error(f"Book id {book_id} resolved path is outside base_dir: {book_path}")
+        raise HTTPException(status_code=400, detail="Invalid path specified.")
+    if not os.path.exists(book_path):
+        logging.error(f"Book folder does not exist: {book_path}")
+        raise HTTPException(status_code=404, detail="Book folder not found.")
+
+    # Find .epub file in the book folder using glob for robustness
+    import glob
+    epub_candidates = glob.glob(os.path.join(book_path, "*.epub"))
+    debug_lines.append(f"Epub candidates for book_id={book_id}: {epub_candidates}")
+    logging.info(f"Epub candidates for book_id={book_id}: {epub_candidates}")
+    if not epub_candidates:
+        logging.warning(f"No .epub file found for book_id={book_id} in {book_path}")
+        raise HTTPException(status_code=404, detail="No .epub file found for this book.")
+    epub_path = epub_candidates[0]
+    filename = os.path.basename(epub_path)
+    debug_lines.append(f"Serving epub for book_id={book_id}: {epub_path}")
+    logging.info(f"Serving epub for book_id={book_id}: {epub_path}")
+
+
+    return FileResponse(epub_path, media_type="application/epub+zip", filename=filename)
+
 # Ensure static files mount is last
+
 APP.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
+
+# --- Periodic cleanup of satisfied requests ---
+import threading
+import time
+
+def cleanup_satisfied_requests():
+    while True:
+        try:
+            appdata_conn = get_appdata_conn()
+            calibre_conn = get_conn()
+            rows = appdata_conn.execute("SELECT book_id FROM requested_books").fetchall()
+            for row in rows:
+                book_id = row["book_id"]
+                # Parse title and authors from book_id
+                if "|" in book_id:
+                    title, authors = book_id.split("|", 1)
+                    title = title.strip()
+                    authors = authors.strip().lower()
+                    # Search Calibre DB for matching title and authors
+                    match_query = """
+                        SELECT b.id, b.title, GROUP_CONCAT(a.name, ', ') AS authors
+                        FROM books b
+                        LEFT JOIN books_authors_link bal ON bal.book = b.id
+                        LEFT JOIN authors a ON a.id = bal.author
+                        WHERE LOWER(b.title) = LOWER(?)
+                        GROUP BY b.id, b.title
+                    """
+                    calibre_rows = calibre_conn.execute(match_query, (title,)).fetchall()
+                    found = False
+                    for c_row in calibre_rows:
+                        c_authors = (c_row["authors"] or "").lower()
+                        if c_authors == authors:
+                            found = True
+                            break
+                    if found:
+                        # Remove from appdata.db
+                        appdata_conn.execute("DELETE FROM requested_books WHERE book_id = ?", (book_id,))
+                        appdata_conn.commit()
+        except Exception as e:
+            logging.error(f"Cleanup task error: {e}")
+        time.sleep(60)  # Run every 60 seconds
+
+# Start cleanup thread on startup
+def start_cleanup_thread():
+    t = threading.Thread(target=cleanup_satisfied_requests, daemon=True)
+    t.start()
+
+@APP.on_event("startup")
+def on_startup():
+    start_cleanup_thread()
