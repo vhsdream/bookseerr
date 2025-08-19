@@ -1,6 +1,22 @@
 const { useState, useEffect, useRef } = React;
 
 function App() {
+  const [showQueue, setShowQueue] = useState(false);
+  const [queueBooks, setQueueBooks] = useState([]);
+
+  // Fetch queue books from backend
+  function fetchQueueBooks() {
+    fetch('/api/requested?details=1')
+      .then(res => res.json())
+      .then(data => setQueueBooks(data.books || []))
+      .catch(() => setQueueBooks([]));
+  }
+
+  // Toggle queue dropdown
+  function toggleQueue() {
+    if (!showQueue) fetchQueueBooks();
+    setShowQueue(v => !v);
+  }
 
   const PAGE_SIZE = 50;
   const [books, setBooks] = useState([]);
@@ -37,14 +53,17 @@ function App() {
       .then(data => setRequestedIds(data.requested || []))
       .catch(() => setRequestedIds([]));
 
-    if (!localStorage.getItem("llm_warning_shown")) {
+    // Only show modal if not previously acknowledged
+    if (!window.localStorage.getItem("llm_warning_shown")) {
       setShowWarning(true);
+    } else {
+      setShowWarning(false);
     }
   }, []);
 
   function closeWarning() {
-    setShowWarning(false);
-    localStorage.setItem("llm_warning_shown", "1");
+  setShowWarning(false);
+  window.localStorage.setItem("llm_warning_shown", "1");
   }
 
   // Preload large cover image when selectedBook changes
@@ -253,6 +272,37 @@ function App() {
 
   return (
     <>
+      {/* Queue Icon and Dropdown */}
+      <div style={{position: 'fixed', top: 24, right: 32, zIndex: 10001}}>
+        <button
+          className="queue-icon"
+          aria-label="Show requests queue"
+          onClick={toggleQueue}
+          style={{
+            width: 48, height: 48, borderRadius: '50%', background: '#fff', boxShadow: '0 2px 8px #0002', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28, color: '#1976d2', position: 'relative'
+          }}
+        >
+          <span style={{fontSize: 28}}>🕑</span>
+        </button>
+        {showQueue && (
+          <div className="queue-dropdown" style={{position: 'absolute', top: 56, right: 0, minWidth: 320, background: '#fff', borderRadius: 12, boxShadow: '0 4px 24px #0003', padding: '1em', maxHeight: 400, overflowY: 'auto'}}>
+            <h3 style={{marginTop: 0, marginBottom: '0.5em', fontWeight: 600, fontSize: '1.1em'}}>Requests Queue</h3>
+            {queueBooks.length === 0 ? (
+              <p style={{color: '#888'}}>No requests yet.</p>
+            ) : (
+              <ul style={{listStyle: 'none', padding: 0, margin: 0}}>
+                {queueBooks.map((book, i) => (
+                  <li key={i} style={{padding: '0.5em 0', borderBottom: '1px solid #eee'}}>
+                    <strong>{book.title || book.book_id}</strong><br/>
+                    <small>{book.authors || ''}</small><br/>
+                    <span style={{color: '#888', fontSize: '0.9em'}}>Requested at: {book.requested_at}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
       {showWarning && (
         <div className="modal-overlay" style={{zIndex: 10000}} role="dialog" aria-modal="true" aria-label="Warning dialog" ref={warningModalRef}>
           <div className="llm-warning-modal" onClick={e => e.stopPropagation()}>

@@ -244,11 +244,31 @@ def request_book(request: Request, book_id: str):
 
 @APP.get("/api/requested")
 @limiter.limit("60/minute")
-def get_requested_books(request: Request):
+@APP.get("/api/requested")
+@limiter.limit("60/minute")
+def get_requested_books(request: Request, details: bool = Query(False)):
     conn = get_appdata_conn()
-    rows = conn.execute("SELECT book_id FROM requested_books").fetchall()
-    requested_ids = [row["book_id"] for row in rows]
-    return {"requested": requested_ids}
+    if details:
+        rows = conn.execute("SELECT book_id, requested_at FROM requested_books ORDER BY requested_at DESC").fetchall()
+        books = []
+        for row in rows:
+            # Try to parse title/authors from book_id if possible
+            book_id = row["book_id"]
+            title, authors = None, None
+            if "|" in book_id:
+                parts = book_id.split("|", 1)
+                title, authors = parts[0], parts[1]
+            books.append({
+                "book_id": book_id,
+                "title": title,
+                "authors": authors,
+                "requested_at": row["requested_at"]
+            })
+        return {"books": books}
+    else:
+        rows = conn.execute("SELECT book_id FROM requested_books").fetchall()
+        requested_ids = [row["book_id"] for row in rows]
+        return {"requested": requested_ids}
 
 @APP.get("/api/search")
 @limiter.limit("60/minute")
@@ -581,4 +601,55 @@ def download_epub(request: Request, book_id: int):
     return FileResponse(epub_path, media_type="application/epub+zip", filename=filename)
 
 # Ensure static files mount is last
+
 APP.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
+
+# --- Periodic cleanup of satisfied requests ---
+import threading
+import time
+
+def cleanup_satisfied_requests():
+    while True:
+        try:
+            appdata_conn = get_appdata_conn()
+            calibre_conn = get_conn()
+            rows = appdata_conn.execute("SELECT book_id FROM requested_books").fetchall()
+            for row in rows:
+                book_id = row["book_id"]
+                # Parse title and authors from book_id
+                if "|" in book_id:
+                    title, authors = book_id.split("|", 1)
+                    title = title.strip()
+                    authors = authors.strip().lower()
+                    # Search Calibre DB for matching title and authors
+                    match_query = """
+                        SELECT b.id, b.title, GROUP_CONCAT(a.name, ', ') AS authors
+                        FROM books b
+                        LEFT JOIN books_authors_link bal ON bal.book = b.id
+                        LEFT JOIN authors a ON a.id = bal.author
+                        WHERE LOWER(b.title) = LOWER(?)
+                        GROUP BY b.id, b.title
+                    """
+                    calibre_rows = calibre_conn.execute(match_query, (title,)).fetchall()
+                    found = False
+                    for c_row in calibre_rows:
+                        c_authors = (c_row["authors"] or "").lower()
+                        if c_authors == authors:
+                            found = True
+                            break
+                    if found:
+                        # Remove from appdata.db
+                        appdata_conn.execute("DELETE FROM requested_books WHERE book_id = ?", (book_id,))
+                        appdata_conn.commit()
+        except Exception as e:
+            logging.error(f"Cleanup task error: {e}")
+        time.sleep(60)  # Run every 60 seconds
+
+# Start cleanup thread on startup
+def start_cleanup_thread():
+    t = threading.Thread(target=cleanup_satisfied_requests, daemon=True)
+    t.start()
+
+@APP.on_event("startup")
+def on_startup():
+    start_cleanup_thread()
