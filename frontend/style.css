@@ -1,3 +1,30 @@
+/* Accessibility: Ensure visible focus for all interactive elements */
+a:focus, button:focus, input:focus, select:focus, textarea:focus {
+  outline: 3px solid #005fcc;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #005fcc;
+}
+
+/* Accessibility: Improve color contrast for text and backgrounds */
+body {
+  background: #fff;
+  color: #1a1a1a;
+}
+
+.site-footer {
+  background: #222;
+  color: #f1f1f1;
+}
+
+.site-footer a {
+  color: #aad8ff;
+}
+
+/* Ensure section titles have strong contrast */
+.section-title {
+  border-bottom: 2px solid #005fcc;
+  color: #005fcc;
+}
 /* Book cover images */
 .book-cover {
   width: 40px;

@@ -18,6 +18,11 @@ function App() {
   const [csrfToken, setCsrfToken] = useState(null);
 
   const searchTimeoutRef = useRef(null);
+  // Accessibility: refs for modal focus management
+  const coverModalRef = useRef(null);
+  const coverTriggerRef = useRef(null);
+  const warningModalRef = useRef(null);
+  const warningButtonRef = useRef(null);
 
   // Show warning modal on first visit and fetch CSRF token
   useEffect(() => {
@@ -46,16 +51,63 @@ function App() {
     setIsCoverOpen(false); // close modal when book changes
   }, [selectedBook]);
 
-  // Close modal on ESC key
+  // Accessibility: Trap focus in cover modal and close on ESC
   useEffect(() => {
+    if (!isCoverOpen) return;
+    const focusable = coverModalRef.current?.querySelectorAll('img,button,[tabindex]:not([tabindex="-1"])');
+    const first = focusable?.[0];
+    const last = focusable?.[focusable.length - 1];
     const handleKeyDown = (e) => {
-      if (e.key === "Escape" && isCoverOpen) {
+      if (e.key === "Escape") {
         setIsCoverOpen(false);
       }
+      if (e.key === "Tab" && focusable && focusable.length > 0) {
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    document.addEventListener("keydown", handleKeyDown);
+    // Focus modal
+    setTimeout(() => { first?.focus(); }, 0);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      // Return focus to trigger
+      coverTriggerRef.current?.focus();
+    };
   }, [isCoverOpen]);
+
+  // Accessibility: Trap focus in warning modal and close on ESC
+  useEffect(() => {
+    if (!showWarning) return;
+    const focusable = warningModalRef.current?.querySelectorAll('button,[tabindex]:not([tabindex="-1"])');
+    const first = focusable?.[0];
+    const last = focusable?.[focusable.length - 1];
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") {
+        closeWarning();
+      }
+      if (e.key === "Tab" && focusable && focusable.length > 0) {
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    setTimeout(() => { first?.focus(); }, 0);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      warningButtonRef.current?.focus();
+    };
+  }, [showWarning]);
 
   // Fetch books - either normal listing or search, with pagination
   const fetchBooks = (nextOffset = 0, query = "") => {
@@ -166,35 +218,33 @@ function App() {
   return (
     <>
       {showWarning && (
-        <div className="modal-overlay" style={{zIndex: 10000}}>
+        <div className="modal-overlay" style={{zIndex: 10000}} role="dialog" aria-modal="true" aria-label="Warning dialog" ref={warningModalRef}>
           <div className="llm-warning-modal" onClick={e => e.stopPropagation()}>
             <h2 style={{color: '#c62828', marginTop: 0}}>PAY ATTENTION</h2>
             <p style={{fontWeight: 500, fontSize: '1.1rem', margin: '1.5em 0'}}>
               LLMs can hallucinate and make mistakes. Please verify important informations.
             </p>
-            <button className="button" onClick={closeWarning} style={{marginTop: '1em'}}>OK, I understand</button>
+            <button className="button" onClick={closeWarning} style={{marginTop: '1em'}} ref={warningButtonRef} autoFocus>OK, I understand</button>
           </div>
         </div>
       )}
       <div className="app" style={showWarning ? {filter: 'blur(2px)', pointerEvents: 'none', userSelect: 'none'} : {}}>
-        {/* ...existing code... */}
         <header className="header">
           <h1>📚 Bookseerr</h1>
         </header>
-        <main className="main">
-          {/* ...existing code... */}
-          <section className="sidebar">
-            {/* ...existing code... */}
+        <main className="main" role="main">
+          <nav className="sidebar" aria-label="Book list and search">
             <input
               type="search"
               placeholder="Search books by title or author..."
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
               className="search-box"
+              aria-label="Search books by title or author"
             />
             {loadingBooks && <p className="info">Loading books...</p>}
             {error && <p className="error">{error}</p>}
-            <ul className="book-list">
+            <ul className="book-list" role="listbox" aria-label="Books">
               {books.length === 0 && !loadingBooks && <p className="info">No books found.</p>}
               {books.map(book => (
                 <li
@@ -202,12 +252,19 @@ function App() {
                   onClick={() => selectBook(book)}
                   className={`book-item${selectedBook?.id === book.id ? ' selected' : ''}`}
                   style={{ display: "flex", alignItems: "center", gap: "10px" }}
+                  role="option"
+                  aria-selected={selectedBook?.id === book.id}
+                  tabIndex={0}
+                  onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') selectBook(book); }}
                 >
                   <img
                     src={`/api/cover/${book.id}.jpg`}
-                    alt={`${book.title} cover`}
+                    alt={book.title ? `${book.title} cover` : `Book cover`}
                     className="book-cover"
-                    onError={e => { e.target.src = "/placeholder_cover.png"; }}
+                    onError={e => {
+                      e.target.src = "/placeholder_cover.png";
+                      e.target.alt = book.title ? `No cover available for ${book.title}` : "No cover available";
+                    }}
                   />
                   <div>
                     <strong>{book.title}</strong> <br />
@@ -225,7 +282,7 @@ function App() {
                 {loadingMore ? "Loading more..." : "Load More"}
               </button>
             )}
-          </section>
+          </nav>
           <section className="content">
             <h2 className="section-title">
               {selectedBook ? "Book Details" : "Select a book"}
@@ -241,6 +298,10 @@ function App() {
                       className="cover-large"
                       onClick={() => setIsCoverOpen(true)}
                       onError={e => { e.target.src = "/placeholder_cover.png"; }}
+                      tabIndex={0}
+                      aria-label="Enlarge book cover"
+                      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') setIsCoverOpen(true); }}
+                      ref={coverTriggerRef}
                     />
                     <small className="cover-hint">
                       Click to enlarge
@@ -272,9 +333,12 @@ function App() {
                         >
                           <img
                             src={`/api/cover/${rec.id}.jpg`}
-                            alt={`${rec.title} cover`}
+                            alt={rec.title ? `${rec.title} cover` : `Book cover`}
                             className="book-cover"
-                            onError={e => { e.target.src = "/placeholder_cover.png"; }}
+                            onError={e => {
+                              e.target.src = "/placeholder_cover.png";
+                              e.target.alt = rec.title ? `No cover available for ${rec.title}` : "No cover available";
+                            }}
                           />
                           <div>
                             <strong>{rec.title}</strong> — {rec.authors}
@@ -290,13 +354,21 @@ function App() {
                   <div
                     onClick={() => setIsCoverOpen(false)}
                     className="modal-overlay"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Large book cover dialog"
+                    ref={coverModalRef}
                   >
                     <img
                       src={`/api/cover/${selectedBook.id}.jpg`}
-                      alt="Large book cover"
+                      alt={selectedBook.title ? `Large cover of ${selectedBook.title}` : "Large book cover"}
                       className="modal-image"
+                      tabIndex={0}
                       onClick={e => e.stopPropagation()}
-                      onError={e => { e.target.src = "/placeholder_cover.png"; }}
+                      onError={e => {
+                        e.target.src = "/placeholder_cover.png";
+                        e.target.alt = selectedBook.title ? `No large cover available for ${selectedBook.title}` : "No large cover available";
+                      }}
                     />
                   </div>
                 )}
