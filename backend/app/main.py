@@ -1,3 +1,4 @@
+
 import os
 import re
 import json
@@ -67,6 +68,20 @@ class CSRFMiddleware(BaseHTTPMiddleware):
         # If validation is successful, proceed with the request without rotating the token.
         # The token will remain valid for the duration of the user's session.
         return await call_next(request)
+
+APP = FastAPI(title="Calibre → Ollama Recommender")
+# Add security headers middleware
+APP.add_middleware(SecurityHeadersMiddleware)
+APP.add_middleware(CSRFMiddleware)
+# Add rate limiter
+limiter = Limiter(key_func=get_remote_address)
+APP.state.limiter = limiter
+APP.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+# Debug endpoint to confirm running code
+@APP.get("/api/debug-alive")
+def debug_alive():
+    return {"status": "alive", "message": "This is the running FastAPI instance."}
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
 OLLAMA_SERVER_URL = os.environ.get("OLLAMA_SERVER_URL")
@@ -463,8 +478,62 @@ async def recommend_books(request: Request, body: RecommendRequest):
 
 import glob
 import sys
+
 if not os.path.exists(FRONTEND_DIR):
     raise RuntimeError(f"Frontend directory '{FRONTEND_DIR}' does not exist inside container")
+
+# Download endpoint for .epub files
+@APP.get("/api/download/{book_id}")
+@limiter.limit("30/minute")
+def download_epub(request: Request, book_id: int):
+    print(f"[DEBUG] /api/download/{book_id} endpoint called")
+    if not isinstance(book_id, int) or book_id <= 0:
+        raise HTTPException(status_code=400, detail="Invalid book ID format.")
+
+    conn = get_conn()
+    row = conn.execute("SELECT path FROM books WHERE id = ?", (book_id,)).fetchone()
+    debug_lines = []
+    debug_lines.append(f"Download requested for book_id={book_id}")
+    logging.info(f"Download requested for book_id={book_id}")
+    if not row:
+        logging.error(f"Book id {book_id} not found in DB.")
+        raise HTTPException(status_code=404, detail="Book not found.")
+    if not row["path"]:
+        logging.error(f"Book id {book_id} has no path in DB.")
+        raise HTTPException(status_code=404, detail="Book path not found.")
+
+    base_dir = os.path.abspath("/books")
+    book_folder_name = row["path"]
+    debug_lines.append(f"Book id {book_id} path from DB: {book_folder_name}")
+    logging.info(f"Book id {book_id} path from DB: {book_folder_name}")
+    if ".." in book_folder_name or book_folder_name.startswith("/"):
+        logging.error(f"Book id {book_id} has invalid path component: {book_folder_name}")
+        raise HTTPException(status_code=400, detail="Invalid path component found.")
+    book_path = os.path.abspath(os.path.join(base_dir, book_folder_name))
+    debug_lines.append(f"Resolved book path for book_id={book_id}: {book_path}")
+    logging.info(f"Resolved book path for book_id={book_id}: {book_path}")
+    if not book_path.startswith(base_dir):
+        logging.error(f"Book id {book_id} resolved path is outside base_dir: {book_path}")
+        raise HTTPException(status_code=400, detail="Invalid path specified.")
+    if not os.path.exists(book_path):
+        logging.error(f"Book folder does not exist: {book_path}")
+        raise HTTPException(status_code=404, detail="Book folder not found.")
+
+    # Find .epub file in the book folder using glob for robustness
+    import glob
+    epub_candidates = glob.glob(os.path.join(book_path, "*.epub"))
+    debug_lines.append(f"Epub candidates for book_id={book_id}: {epub_candidates}")
+    logging.info(f"Epub candidates for book_id={book_id}: {epub_candidates}")
+    if not epub_candidates:
+        logging.warning(f"No .epub file found for book_id={book_id} in {book_path}")
+        raise HTTPException(status_code=404, detail="No .epub file found for this book.")
+    epub_path = epub_candidates[0]
+    filename = os.path.basename(epub_path)
+    debug_lines.append(f"Serving epub for book_id={book_id}: {epub_path}")
+    logging.info(f"Serving epub for book_id={book_id}: {epub_path}")
+
+
+    return FileResponse(epub_path, media_type="application/epub+zip", filename=filename)
 
 # Ensure static files mount is last
 APP.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")

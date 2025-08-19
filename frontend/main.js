@@ -330,22 +330,51 @@ function App() {
                         <li
                           key={i}
                           className="recommendation-item"
-                          style={{ display: "flex", gap: "10px", alignItems: "center" }}
+                          style={{ display: "flex", gap: "16px", alignItems: "flex-start", padding: "12px 0" }}
                         >
-                          <img
-                            src={`/api/cover/${rec.id}.jpg`}
-                            alt={rec.title ? `${rec.title} cover` : `Book cover`}
-                            className="book-cover"
-                            onError={e => {
-                              e.target.src = "/placeholder_cover.png";
-                              e.target.alt = rec.title ? `No cover available for ${rec.title}` : "No cover available";
-                            }}
-                          />
-                          <div>
-                            <strong>{rec.title}</strong> — {rec.authors}
-                            <br />
-                            <em className="rec-reason">{rec.reason}</em>
-                          </div>
+                          {rec.id ? (
+                            <>
+                              <img
+                                src={`/api/cover/${rec.id}.jpg`}
+                                alt={rec.title ? `${rec.title} cover` : `Book cover`}
+                                className="book-cover"
+                                style={{ flexShrink: 0 }}
+                                onError={e => {
+                                  e.target.src = "/placeholder_cover.png";
+                                  e.target.alt = rec.title ? `No cover available for ${rec.title}` : "No cover available";
+                                }}
+                              />
+                              <div style={{ flex: 1 }}>
+                                <strong>{rec.title}</strong> — {rec.authors}
+                                <br />
+                                <em className="rec-reason">{rec.reason}</em>
+                              </div>
+                              <a
+                                href={`/api/download/${rec.id}`}
+                                className="button button-download"
+                                style={{ marginLeft: "auto", marginTop: "0.5em" }}
+                                download
+                              >
+                                Download
+                              </a>
+                            </>
+                          ) : (
+                            <>
+                              <div style={{ flex: 1 }}>
+                                <strong>{rec.title}</strong> — {rec.authors}
+                                <br />
+                                <em className="rec-reason">{rec.reason}</em>
+                              </div>
+                              <button
+                                className="button button-request"
+                                style={{ marginLeft: "auto", marginTop: "0.5em" }}
+                                onClick={() => {/* TODO: implement request logic */}}
+                                disabled
+                              >
+                                Request
+                              </button>
+                            </>
+                          )}
                         </li>
                       ))}
                     </ul>
