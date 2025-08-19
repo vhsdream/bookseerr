@@ -19,7 +19,8 @@ build-bookseerr-image:
       }
     }
     EOF
-    /kaniko/executor --context "${CI_PROJECT_DIR}/" --dockerfile "${CI_PROJECT_DIR}/Dockerfile" --destination "registry.bertorello.info/library/bookseerr:latest"
+  cat /kaniko/.docker/config.json
+  /kaniko/executor --context "${CI_PROJECT_DIR}/" --dockerfile "${CI_PROJECT_DIR}/Dockerfile" --destination "registry.bertorello.info/library/bookseerr:latest"
   rules:
     - changes:
       - '**/*'
