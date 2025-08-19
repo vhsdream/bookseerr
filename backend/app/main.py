@@ -337,6 +337,7 @@ def get_cover(request: Request, book_id: int):
 class RecommendRequest(BaseModel):
     book_id: int = Field(..., gt=0, description="Book ID must be a positive integer")
     limit: int = Field(5, ge=1, le=10, description="Limit must be between 1 and 10")
+    language: str = Field("en", description="User's browser language (e.g. 'en', 'es', 'fr')")
 
 class Recommendation(BaseModel):
     title: str
@@ -361,6 +362,7 @@ def get_csrf_token(request: Request, response: Response):
 async def recommend_books(request: Request, body: RecommendRequest):
     book_id = body.book_id
     limit = body.limit
+    language = (body.language or "en").split("-")[0].lower()
 
     conn = get_conn()
     # Fetch the original book info
@@ -387,6 +389,15 @@ async def recommend_books(request: Request, body: RecommendRequest):
     }
 
     prompt = build_ollama_prompt(book_info)
+    if language != "en":
+        prompt += (
+            f"\n\nIMPORTANT: Respond in {language.upper()} (the user's browser language). "
+            f"Translate all descriptive text (such as the 'reason' field) into {language.upper()}. "
+            f"Book titles and author names should remain in their original language. "
+            f"Do not include any explanation, translation notes, or extra text."
+        )
+    print(f"PROMPT SENT TO OLLAMA:\n{prompt}")
+    logging.info(f"PROMPT SENT TO OLLAMA:\n{prompt}")
 
     try:
         raw_response = await call_ollama_api(prompt)
