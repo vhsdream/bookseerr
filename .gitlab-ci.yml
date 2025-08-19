@@ -9,7 +9,7 @@ build-bookseerr-image:
   script:
     - mkdir -p /kaniko/.docker
     #- echo "{\"auths\":{\"registry.bertorello.info\":{\"username\":\"robot$kaniko\",\"password\":\"xGbyOwc05mJyoLGgPHfAueAcV4x7GBOz\",\"auth\":\"cm9ib3Qka2FuaWtvOnhHYnlPd2MwNW1KeW9MR2dQSGZBdWVBY1Y0eDdHQk96\"}}}" > /kaniko/.docker/config.json
-    - echo "{\"auths\":{\"registry.bertorello.info\":{\"username\":\"robot$kaniko\",\"password\":\"${KANIKO_PASSWORD}\",\"auth\":\"${KANICO_AUTH}\"}}}" > /kaniko/.docker/config.json
+    - echo "{\"auths\":{\"registry.bertorello.info\":{\"username\":\"robot$kaniko\",\"password\":\"${KANIKO_PASSWORD}\",\"auth\":\"${KANIKO_AUTH}\"}}}" > /kaniko/.docker/config.json
     - echo ${KANIKO_PASSWORD}
     - echo ${KANIKO_AUTH}
     - cat /kaniko/.docker/config.json
