@@ -44,6 +44,15 @@ A pre-built docker image is also available:
 docker pull registry.bertorello.info/library/bookseerr:latest
 ```
 
+## PERSISTENCE
+The requests db is stored in:
+
+```bash
+/app/data/appdata.db
+```
+
+mount a correct volume in your deploy
+
 ## Contributing
 Pull requests and issues are welcome! Please follow best practices and provide clear commit messages.
 
