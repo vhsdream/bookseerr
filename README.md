@@ -9,7 +9,9 @@ Inspired by [**Jellyseerr**](https://github.com/fallenbagel/jellyseerr), it feat
 - View book details and cover images
 - Request a missing book / Download a suggested book
 - Responsive web interface
+- Light/Dark Theme support
 - Automatic multilanguage support
+- Z-Library and Google search integration
 - Backend API for book data
 - Dockerized for simple setup and deployment
 
