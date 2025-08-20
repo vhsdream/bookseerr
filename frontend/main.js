@@ -1,6 +1,22 @@
 const { useState, useEffect, useRef } = React;
 
 function App() {
+  // Theme switcher state and logic
+  const [theme, setTheme] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return window.localStorage.getItem('theme') || 'light';
+    }
+    return 'light';
+  });
+
+  useEffect(() => {
+    document.body.classList.toggle('dark-theme', theme === 'dark');
+    window.localStorage.setItem('theme', theme);
+  }, [theme]);
+
+  function toggleTheme() {
+    setTheme(t => (t === 'light' ? 'dark' : 'light'));
+  }
   const [showQueue, setShowQueue] = useState(false);
   const [queueBooks, setQueueBooks] = useState([]);
 
@@ -272,27 +288,40 @@ function App() {
 
   return (
     <>
+      {/* Theme Switcher Button */}
+      <div style={{position: 'fixed', top: 24, right: 32, zIndex: 10002}}>
+        <button
+          className="theme-switcher"
+          aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          onClick={toggleTheme}
+          style={{
+            width: 48, height: 48, borderRadius: '50%', background: theme === 'dark' ? '#222' : '#fff', boxShadow: '0 2px 8px #0002', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28, color: theme === 'dark' ? '#ffd600' : '#1976d2', position: 'relative', marginBottom: 8
+          }}
+        >
+          <span style={{fontSize: 28}}>{theme === 'dark' ? '🌙' : '☀️'}</span>
+        </button>
+      </div>
       {/* Queue Icon and Dropdown */}
-      <div style={{position: 'fixed', top: 24, right: 32, zIndex: 10001}}>
+      <div style={{position: 'fixed', top: 80, right: 32, zIndex: 10001}}>
         <button
           className="queue-icon"
           aria-label="Show requests queue"
           onClick={toggleQueue}
           style={{
-            width: 48, height: 48, borderRadius: '50%', background: '#fff', boxShadow: '0 2px 8px #0002', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28, color: '#1976d2', position: 'relative'
+            width: 48, height: 48, borderRadius: '50%', background: theme === 'dark' ? '#222' : '#fff', boxShadow: '0 2px 8px #0002', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28, color: '#1976d2', position: 'relative'
           }}
         >
           <span style={{fontSize: 28}}>🕑</span>
         </button>
         {showQueue && (
-          <div className="queue-dropdown" style={{position: 'absolute', top: 56, right: 0, minWidth: 320, background: '#fff', borderRadius: 12, boxShadow: '0 4px 24px #0003', padding: '1em', maxHeight: 400, overflowY: 'auto'}}>
+          <div className="queue-dropdown" style={{position: 'absolute', top: 56, right: 0, minWidth: 320, background: theme === 'dark' ? '#222' : '#fff', borderRadius: 12, boxShadow: '0 4px 24px #0003', padding: '1em', maxHeight: 400, overflowY: 'auto', color: theme === 'dark' ? '#eee' : '#222'}}>
             <h3 style={{marginTop: 0, marginBottom: '0.5em', fontWeight: 600, fontSize: '1.1em'}}>Requests Queue</h3>
             {queueBooks.length === 0 ? (
-              <p style={{color: '#888'}}>No requests yet.</p>
+              <p style={{color: theme === 'dark' ? '#888' : '#888'}}>No requests yet.</p>
             ) : (
               <ul style={{listStyle: 'none', padding: 0, margin: 0}}>
                 {queueBooks.map((book, i) => (
-                  <li key={i} style={{padding: '0.5em 0', borderBottom: '1px solid #eee', display: 'flex', alignItems: 'center', gap: '8px'}}>
+                  <li key={i} style={{padding: '0.5em 0', borderBottom: theme === 'dark' ? '1px solid #444' : '1px solid #eee', display: 'flex', alignItems: 'center', gap: '8px'}}>
                     <div style={{flex: 1}}>
                       <strong>{book.title || book.book_id}</strong><br/>
                       <small>{book.authors || ''}</small><br/>
