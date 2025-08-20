@@ -1,3 +1,113 @@
+/* --- Dark Theme Styles --- */
+body.dark-theme {
+  background: #181a20;
+  color: #e0e0e0;
+}
+
+.dark-theme .header {
+  background-color: #232733;
+  color: #ffd600;
+  box-shadow: 0 3px 6px rgba(0,0,0,0.4);
+}
+
+.dark-theme .main {
+  background: #181a20;
+}
+
+.dark-theme .sidebar {
+  background-color: #232733;
+  box-shadow: 0 0 8px rgba(0,0,0,0.4);
+  color: #e0e0e0;
+}
+
+.dark-theme .search-box {
+  background: #232733;
+  border: 1px solid #444;
+  color: #e0e0e0;
+}
+
+.dark-theme .book-list {
+  border-top: 1px solid #444;
+}
+
+.dark-theme .book-item {
+  border-bottom: 1px solid #444;
+  background: #232733;
+  color: #e0e0e0;
+}
+
+.dark-theme .book-item.selected {
+  background-color: #ffd600;
+  color: #232733;
+}
+
+.dark-theme .content {
+  background-color: #232733;
+  color: #e0e0e0;
+  box-shadow: 0 0 8px rgba(0,0,0,0.4);
+}
+
+.dark-theme .book-details {
+  background-color: #181a20;
+  box-shadow: inset 0 0 5px #232733;
+  color: #e0e0e0;
+}
+
+.dark-theme .button {
+  background-color: #ffd600;
+  color: #232733;
+}
+.dark-theme .button-download {
+  background-color: #43a047;
+  color: #fff;
+}
+.dark-theme .button-download:hover {
+  background-color: #388e3c;
+}
+.dark-theme .button-request {
+  background-color: #ffd600;
+  color: #232733;
+}
+.dark-theme .button-request:hover {
+  background-color: #ffe066;
+}
+
+.dark-theme .recommendation-item {
+  border-bottom: 1px solid #444;
+  color: #e0e0e0;
+}
+
+.dark-theme .info {
+  color: #aaa;
+}
+.dark-theme .error {
+  color: #ff5252;
+}
+
+.dark-theme .modal-overlay {
+  background-color: rgba(20,20,20,0.85);
+}
+.dark-theme .modal-image {
+  box-shadow: 0 0 15px #ffd600;
+}
+
+.dark-theme .llm-warning-modal {
+  background: #232733;
+  border: 2px solid #ffd600;
+  color: #ffd600;
+}
+
+.dark-theme .site-footer {
+  background: #232733;
+  color: #ffd600;
+  border-top: 1px solid #444;
+}
+.dark-theme .site-footer a {
+  color: #ffd600;
+}
+.dark-theme .site-footer a:hover {
+  color: #fff;
+}
 /* Accessibility: Ensure visible focus for all interactive elements */
 a:focus, button:focus, input:focus, select:focus, textarea:focus {
   outline: 3px solid #005fcc;
