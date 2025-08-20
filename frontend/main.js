@@ -328,16 +328,27 @@ function App() {
                       <span style={{color: '#888', fontSize: '0.9em'}}>Requested at: {book.requested_at}</span>
                     </div>
                     {book.title && book.authors && (
-                      <a
-                        href={`https://z-library.sk/s/${encodeURIComponent(book.title + ' ' + book.authors)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title="Search on Z-Library"
-                        style={{marginLeft: '4px', display: 'inline-flex', alignItems: 'center'}}
-                      >
-                        {/* Download arrow icon */}
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1976d2" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14"/><polyline points="19 12 12 19 5 12"/></svg>
-                      </a>
+                      <>
+                        <a
+                          href={`https://z-library.sk/s/${encodeURIComponent(book.title + ' ' + book.authors)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title="Search on Z-Library"
+                          style={{marginLeft: '4px', display: 'inline-flex', alignItems: 'center'}}
+                        >
+                          {/* Download arrow icon */}
+                          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1976d2" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14"/><polyline points="19 12 12 19 5 12"/></svg>
+                        </a>
+                        <a
+                          href={`https://www.google.com/search?q=${encodeURIComponent(book.title + ' - ' + book.authors)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title="Search on Google"
+                          style={{marginLeft: '4px', display: 'inline-flex', alignItems: 'center'}}
+                        >
+                          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 48 48" style={{ verticalAlign: 'middle' }}><path fill="#4285F4" d="M43.6 20.5H42V20H24v8h11.3c-1.6 4.3-5.7 7-11.3 7-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l6-5.8C34.5 5.5 29.6 3 24 3 12.9 3 4 11.9 4 23s8.9 20 20 20c11.1 0 20-9 20-20 0-1.3-.1-2.7-.4-4.1z"/><path fill="#34A853" d="M6.3 14.7l6.6 4.8C14.5 16.1 18.9 13 24 13c3.1 0 5.9 1.2 8 3.1l6-5.8C34.5 5.5 29.6 3 24 3 14.7 3 6.6 9.6 6.3 14.7z"/><path fill="#FBBC05" d="M24 43c5.3 0 10.2-2 13.9-5.2l-6.4-5.2C29.2 34.7 26.7 36 24 36c-5.5 0-10.1-3.5-11.7-8.3l-6.6 5.1C9.7 39.7 16.3 43 24 43z"/><path fill="#EA4335" d="M43.6 20.5H42V20H24v8h11.3c-1.3 3.5-4.7 6-9.3 6-5.5 0-10.1-3.5-11.7-8.3l-6.6 5.1C9.7 39.7 16.3 43 24 43c5.3 0 10.2-2 13.9-5.2l-6.4-5.2C29.2 34.7 26.7 36 24 36c-5.5 0-10.1-3.5-11.7-8.3l-6.6 5.1C9.7 39.7 16.3 43 24 43z"/></svg>
+                        </a>
+                      </>
                     )}
                   </li>
                 ))}
@@ -500,6 +511,15 @@ function App() {
                                 disabled={requestedIds.includes(rec.title + '|' + rec.authors)}
                               >
                                 {requestedIds.includes(rec.title + '|' + rec.authors) ? "Requested" : "Request"}
+                              </button>
+                              <button
+                                className="button button-google"
+                                style={{ marginLeft: "0.5em", marginTop: "0.5em", background: '#4285F4', color: 'white', border: 'none', borderRadius: '4px', padding: '0.5em 1em', display: 'inline-flex', alignItems: 'center', gap: '0.5em' }}
+                                title="Search on Google"
+                                onClick={() => window.open(`https://www.google.com/search?q=${encodeURIComponent(rec.title + ' - ' + rec.authors)}`, '_blank')}
+                              >
+                                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 48 48" style={{ verticalAlign: 'middle' }}><path fill="#4285F4" d="M43.6 20.5H42V20H24v8h11.3c-1.6 4.3-5.7 7-11.3 7-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l6-5.8C34.5 5.5 29.6 3 24 3 12.9 3 4 11.9 4 23s8.9 20 20 20c11.1 0 20-9 20-20 0-1.3-.1-2.7-.4-4.1z"/><path fill="#34A853" d="M6.3 14.7l6.6 4.8C14.5 16.1 18.9 13 24 13c3.1 0 5.9 1.2 8 3.1l6-5.8C34.5 5.5 29.6 3 24 3 14.7 3 6.6 9.6 6.3 14.7z"/><path fill="#FBBC05" d="M24 43c5.3 0 10.2-2 13.9-5.2l-6.4-5.2C29.2 34.7 26.7 36 24 36c-5.5 0-10.1-3.5-11.7-8.3l-6.6 5.1C9.7 39.7 16.3 43 24 43z"/><path fill="#EA4335" d="M43.6 20.5H42V20H24v8h11.3c-1.3 3.5-4.7 6-9.3 6-5.5 0-10.1-3.5-11.7-8.3l-6.6 5.1C9.7 39.7 16.3 43 24 43c5.3 0 10.2-2 13.9-5.2l-6.4-5.2C29.2 34.7 26.7 36 24 36c-5.5 0-10.1-3.5-11.7-8.3l-6.6 5.1C9.7 39.7 16.3 43 24 43z"/></svg>
+                                Google
                               </button>
                             </>
                           )}
