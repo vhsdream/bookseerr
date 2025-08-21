@@ -21,6 +21,8 @@ COPY --from=frontend-build /frontend/style.css /app/frontend/style.css
 COPY --from=frontend-build /frontend/placeholder_cover.png /app/frontend/placeholder_cover.png
 COPY --from=frontend-build /frontend/main.compiled.js /app/frontend/main.compiled.js
 
+COPY --from=frontend-build /frontend/WallpaperLight.png /app/frontend/WallpaperLight.png
+COPY --from=frontend-build /frontend/WallpaperDark.png /app/frontend/WallpaperDark.png
 
 EXPOSE 8000
 CMD ["uvicorn", "app.main:APP", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
