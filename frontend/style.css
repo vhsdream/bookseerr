@@ -160,6 +160,18 @@ body.dark-theme .content {
   cursor: pointer;
   animation: fadeIn 0.3s ease forwards;
 }
+.llm-warning-modal {
+  background: #fff !important;
+  color: #222 !important;
+  border-radius: 16px;
+  box-shadow: 0 4px 32px #0008;
+  padding: 2.5em 2em 2em 2em;
+  max-width: 95vw;
+  width: 350px;
+  text-align: center;
+  font-size: 1.1rem;
+  position: relative;
+}
 .modal-image {
   max-height: 90vh;
   max-width: 90vw;
