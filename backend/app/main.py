@@ -1,5 +1,6 @@
 
 
+
 import os
 MAX_RETRIES = 3
 TIMEOUT_SECONDS = 30
@@ -51,8 +52,12 @@ if not API_KEY:
 class APIKeyMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
         # Only require API key for /api/ endpoints
-        # Require API key for /api/ endpoints except /api/cover/
-        if request.url.path.startswith("/api/") and not request.url.path.startswith("/api/cover/"):
+        # Require API key for /api/ endpoints except /api/cover/ and /api/config
+        if (
+            request.url.path.startswith("/api/")
+            and not request.url.path.startswith("/api/cover/")
+            and request.url.path != "/api/config"
+        ):
             api_key = request.headers.get("X-API-KEY")
             print(f"[APIKeyMiddleware] Received X-API-KEY: {api_key!r}, Expected: {API_KEY!r}")
             if not api_key or api_key != API_KEY:
@@ -91,6 +96,11 @@ limiter = Limiter(key_func=get_remote_address)
 APP.state.limiter = limiter
 APP.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+
+# Serve API_KEY for frontend initialization (only for demonstration; do not expose in production)
+@APP.get("/api/config")
+def get_config():
+    return {"API_KEY": API_KEY}
 
 # --- Environment variables ---
 OLLAMA_SERVER_URL = os.environ.get("OLLAMA_SERVER_URL")
