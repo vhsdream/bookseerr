@@ -1,184 +1,158 @@
-/* --- Dark Theme Styles --- */
+/* --- Modern, Colorful, Minimalistic, Mobile-First Styles --- */
+:root {
+  --primary: #1976d2;
+  --accent: #ff4081;
+  --background: #f5f7fa;
+  --surface: #fff;
+  --text: #222;
+  --header-bg: linear-gradient(90deg, #1976d2 60%, #ff4081 100%);
+  --nav-link: #fff;
+  --nav-link-active: #ffe082;
+  --footer-bg: #222;
+  --footer-text: #ffe082;
+  --shadow: 0 2px 12px rgba(25, 118, 210, 0.08);
+  --radius: 16px;
+}
+
+body, html {
+  margin: 0;
+  padding: 0;
+  font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
+  background: var(--background);
+  color: var(--text);
+  min-height: 100vh;
+  background-image: url('./WallpaperLight.png');
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-attachment: fixed;
+  background-position: center center;
+}
+
 body.dark-theme {
-  background: #181a20;
-  color: #e0e0e0;
+  --primary: #232733;
+  --accent: #ffd600;
+  --background: #181a20;
+  --surface: #232733;
+  --text: #e0e0e0;
+  --header-bg: linear-gradient(90deg, #232733 60%, #ffd600 100%);
+  --nav-link: #ffd600;
+  --nav-link-active: #232733;
+  --footer-bg: #232733;
+  --footer-text: #ffd600;
+  background-image: url('./WallpaperDark.png');
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-attachment: fixed;
+  background-position: center center;
 }
 
-.dark-theme .header {
-  background-color: #232733;
-  color: #ffd600;
-  box-shadow: 0 3px 6px rgba(0,0,0,0.4);
+* {
+  box-sizing: border-box;
 }
 
-.dark-theme .main {
-  background: #181a20;
-}
-
-.dark-theme .sidebar {
-  background-color: #232733;
-  box-shadow: 0 0 8px rgba(0,0,0,0.4);
-  color: #e0e0e0;
-}
-
-.dark-theme .search-box {
-  background: #232733;
-  border: 1px solid #444;
-  color: #e0e0e0;
-}
-
-.dark-theme .book-list {
-  border-top: 1px solid #444;
-}
-
-.dark-theme .book-item {
-  border-bottom: 1px solid #444;
-  background: #232733;
-  color: #e0e0e0;
-}
-
-.dark-theme .book-item.selected {
-  background-color: #ffd600;
-  color: #232733;
-}
-
-.dark-theme .content {
-  background-color: #232733;
-  color: #e0e0e0;
-  box-shadow: 0 0 8px rgba(0,0,0,0.4);
-}
-
-.dark-theme .book-details {
-  background-color: #181a20;
-  box-shadow: inset 0 0 5px #232733;
-  color: #e0e0e0;
-}
-
-.dark-theme .button {
-  background-color: #ffd600;
-  color: #232733;
-}
-.dark-theme .button-download {
-  background-color: #43a047;
-  color: #fff;
-}
-.dark-theme .button-download:hover {
-  background-color: #388e3c;
-}
-.dark-theme .button-request {
-  background-color: #ffd600;
-  color: #232733;
-}
-.dark-theme .button-request:hover {
-  background-color: #ffe066;
-}
-
-.dark-theme .recommendation-item {
-  border-bottom: 1px solid #444;
-  color: #e0e0e0;
-}
-
-.dark-theme .info {
-  color: #aaa;
-}
-.dark-theme .error {
-  color: #ff5252;
-}
-
-.dark-theme .modal-overlay {
-  background-color: rgba(20,20,20,0.85);
-}
-.dark-theme .modal-image {
-  box-shadow: 0 0 15px #ffd600;
-}
-
-.dark-theme .llm-warning-modal {
-  background: #232733;
-  border: 2px solid #ffd600;
-  color: #ffd600;
-}
-
-.dark-theme .site-footer {
-  background: #232733;
-  color: #ffd600;
-  border-top: 1px solid #444;
-}
-.dark-theme .site-footer a {
-  color: #ffd600;
-}
-.dark-theme .site-footer a:hover {
-  color: #fff;
-}
-/* Accessibility: Ensure visible focus for all interactive elements */
-a:focus, button:focus, input:focus, select:focus, textarea:focus {
-  outline: 3px solid #005fcc;
-  outline-offset: 2px;
-  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #005fcc;
-}
-
-/* Accessibility: Improve color contrast for text and backgrounds */
-body {
-  background: #fff;
-  color: #1a1a1a;
-}
-
-.site-footer {
-  background: #222;
-  color: #f1f1f1;
-}
-
-.site-footer a {
-  color: #aad8ff;
-}
-
-/* Ensure section titles have strong contrast */
-.section-title {
-  border-bottom: 2px solid #005fcc;
-  color: #005fcc;
-}
-/* Book cover images */
-.book-cover {
-  width: 40px;
-  height: 60px;
-  object-fit: cover;
-  border-radius: 4px;
-}
-.cover-large {
-  width: 120px;
-  height: 180px;
-  object-fit: cover;
-  border-radius: 4px;
-  cursor: pointer;
-  transition: transform 0.3s;
-}
-.cover-center {
-  text-align: center;
-}
-.cover-hint {
-  display: block;
-  margin-top: 6px;
-  color: #555;
-  font-style: italic;
-}
-.details-flex {
+.header {
+  background: var(--header-bg);
+  color: var(--nav-link);
+  box-shadow: var(--shadow);
+  padding: 1.2rem 1.5rem;
+  border-bottom-left-radius: var(--radius);
+  border-bottom-right-radius: var(--radius);
   display: flex;
-  gap: 20px;
-  align-items: flex-start;
+  align-items: center;
+  justify-content: center;
 }
-.section-title {
-  border-bottom: 2px solid #6a8caf;
-  padding-bottom: 0.5rem;
+.header-content {
+  width: 100%;
+  max-width: 900px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
-.recommendations-section {
-  margin-top: 20px;
+.logo {
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--nav-link-active);
+  text-shadow: 0 2px 8px #1976d2aa;
 }
-.rec-reason {
-  color: #555;
+.nav {
+  display: flex;
+  gap: 1.2rem;
+}
+.nav-link {
+  color: var(--nav-link);
+  text-decoration: none;
+  font-size: 1.1rem;
+  font-weight: 500;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  transition: background 0.2s, color 0.2s;
+}
+.nav-link:hover, .nav-link:focus {
+  background: var(--nav-link-active);
+  color: var(--primary);
+  outline: none;
 }
 
+.main {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 70vh;
+  padding: 2rem 1rem;
+  gap: 2rem;
+}
+/* Sidebar and content layout for desktop */
+.sidebar {
+  flex: 0 0 320px;
+  background: rgba(255,255,255,0.75); /* Light theme transparency */
+  border-radius: var(--radius);
+  padding: 1rem;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+body.dark-theme .sidebar {
+  background: rgba(35,39,51,0.75); /* Dark theme transparency */
+}
+.content {
+  flex: 1 1 0;
+  background: rgba(255,255,255,0.75); /* Light theme transparency */
+  border-radius: var(--radius);
+  padding: 1rem 2rem;
+  box-shadow: var(--shadow);
+  max-height: 80vh;
+  overflow-y: auto;
+  min-width: 0;
+}
+body.dark-theme .content {
+  background: rgba(35,39,51,0.75); /* Dark theme transparency */
+}
+/* Responsive for mobile: stack sidebar/content */
+@media (max-width: 700px) {
+  .main {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1rem;
+    padding: 1rem 0.5rem;
+  }
+  .sidebar {
+    max-height: none;
+    margin-bottom: 1rem;
+  }
+  .content {
+    max-height: none;
+    padding: 1rem;
+  }
+}
+/* Modal overlay and image styles */
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background-color: rgba(0,0,0,0.75);
+  background-color: rgba(20,20,20,0.85);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -190,61 +164,10 @@ body {
   max-height: 90vh;
   max-width: 90vw;
   border-radius: 8px;
-  box-shadow: 0 0 15px black;
+  box-shadow: 0 0 15px var(--accent);
   cursor: auto;
   animation: scaleUp 0.3s ease forwards;
 }
-
-/* Footer styles */
-.site-footer {
-  position: fixed;
-  left: 0;
-  bottom: 0;
-  width: 100%;
-  background: #181c24;
-  color: #f1f1f1;
-  font-size: 0.98rem;
-  text-align: center;
-  padding: 0.7em 0 0.7em 0;
-  border-top: 1px solid #232733;
-  margin-top: 0;
-  box-shadow: 0 -2px 8px rgba(0,0,0,0.12);
-  z-index: 1000;
-  white-space: nowrap;
-  overflow-x: auto;
-}
-.site-footer a {
-  color: #7ec3fa;
-  text-decoration: none;
-  transition: color 0.2s;
-  margin: 0 0.7em;
-}
-.site-footer a:hover {
-  color: #fff;
-  text-decoration: underline;
-}
-
-/* LLM warning modal */
-.llm-warning-modal {
-  background: #fffbe7;
-  border: 2px solid #c62828;
-  border-radius: 12px;
-  box-shadow: 0 0 24px #0008;
-  padding: 2.5em 2em 2em 2em;
-  max-width: 90vw;
-  width: 400px;
-  text-align: center;
-  cursor: auto;
-  animation: scaleUp 0.3s ease forwards;
-}
-body {
-  font-family: system-ui, Arial;
-  padding: 1rem;
-}
-button {
-  padding: 0.5rem 1rem;
-}
-
 @keyframes fadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -253,223 +176,134 @@ button {
   from { transform: scale(0.8); }
   to { transform: scale(1); }
 }
-/* Reset some basics */
-* {
-  box-sizing: border-box;
-}
 
-body, html, #root {
-  height: 100%;
-  margin: 0;
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-  background-color: #e3f2fd;
-  color: #333;
-}
-
-/* App container */
-.app {
-  min-height: 100vh;
+/* Example card for content */
+.card {
+  background: rgba(255,255,255,0.85); /* Light theme transparency for Book Details */
+  box-shadow: var(--shadow);
+  border-radius: var(--radius);
+  padding: 2rem;
+  margin: 1rem 0;
+  width: 100%;
+  max-width: 600px;
   display: flex;
   flex-direction: column;
+  gap: 1rem;
 }
-
-/* Header */
-.header {
-  background-color: #1565c0;
-  padding: 1rem 2rem;
-  box-shadow: 0 3px 6px rgba(0,0,0,0.1);
-  color: #fff;
-  margin: 0;
+body.dark-theme .card {
+  background: rgba(35,39,51,0.85); /* Dark theme transparency for Book Details */
 }
-
-/* Main layout */
-.main {
-  display: flex;
-  flex: 1;
-  padding: 1rem 2rem;
-  gap: 2rem;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-
-/* Sidebar */
-.sidebar {
-  flex: 0 0 320px;
-  background-color: #bbdefb;
-  border-radius: 8px;
-  padding: 1rem;
-  box-shadow: 0 0 8px rgba(0,0,0,0.1);
-  display: flex;
-  flex-direction: column;
-  max-height: 80vh;
-  overflow-y: auto;
-}
-
-/* Search box */
-.search-box {
-  padding: 0.5rem 0.75rem;
-  border-radius: 4px;
-  border: 1px solid #90caf9;
-  margin-bottom: 1rem;
-  font-size: 1rem;
-  outline: none;
-  width: 100%;
-  transition: border-color 0.3s;
-}
-
-/* Book list */
-.book-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  overflow-y: auto;
-  flex: 1;
-  border-top: 1px solid #90caf9;
-  max-height: calc(80vh - 120px);
-}
-
-/* Each book item */
-.book-item {
-  padding: 0.75rem 1rem;
-  cursor: pointer;
-  border-bottom: 1px solid #90caf9;
-  transition: background-color 0.3s;
-  font-size: 1.1rem;
-  user-select: none;
-}
-
-.book-item.selected {
-  background-color: #90caf9;
-  color: #fff;
-  font-weight: 600;
-}
-
-/* Load more button */
-.load-more-button {
-  margin-top: 1rem;
-  padding: 0.75rem 1.25rem;
-  border-radius: 5px;
-  border: none;
-  background-color: #0d47a1;
-  color: #fff;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.3s;
-  width: 100%;
-}
-
-/* Content section */
-.content {
-  flex: 1;
-  background-color: #ffffff;
-  border-radius: 8px;
-  padding: 1rem 2rem;
-  box-shadow: 0 0 8px rgba(0,0,0,0.1);
-  max-height: 80vh;
-  overflow-y: auto;
-  min-width: 0;
-}
-
-/* Book details panel */
-.book-details {
-  background-color: #f1f8ff;
-  padding: 1rem;
-  border-radius: 6px;
-  box-shadow: inset 0 0 5px #cfe1f7;
-}
-
-/* Button */
 
 .button {
-  margin-top: 1rem;
-  padding: 0.75rem 1.5rem;
-  border-radius: 5px;
-  border: none;
-  background-color: #1565c0;
+  background: var(--accent);
   color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 1rem 2rem;
+  font-size: 1.1rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.3s;
+  box-shadow: 0 2px 8px #ff408122;
+  transition: background 0.2s, transform 0.1s;
+  touch-action: manipulation;
+}
+.button:active {
+  background: #e91e63;
+  transform: scale(0.98);
+}
+.button:focus {
+  outline: 2px solid var(--primary);
+}
+
+.site-footer {
+  background: var(--footer-bg);
+  color: var(--footer-text);
+  text-align: center;
+  padding: 1rem 0;
   font-size: 1rem;
-  width: auto;
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  border-top-left-radius: var(--radius);
+  border-top-right-radius: var(--radius);
+  box-shadow: 0 -2px 8px #2222;
+  z-index: 100;
+}
+.site-footer a {
+  color: var(--accent);
+  text-decoration: none;
+  margin: 0 0.7em;
+  transition: color 0.2s;
+}
+.site-footer a:hover {
+  color: var(--nav-link-active);
+  text-decoration: underline;
 }
 
-.button-download {
-  background-color: #43a047;
-  color: #fff;
-}
-.button-download:hover {
-  background-color: #388e3c;
-}
-.button-request {
-  background-color: #ffd600;
-  color: #333;
-}
-.button-request:hover {
-  background-color: #ffe066;
+/* Touch-friendly elements */
+input, button, .nav-link {
+  min-height: 44px;
+  min-width: 44px;
+  font-size: 1.1rem;
 }
 
-/* Recommendations list */
-.recommendations-list {
-  list-style: none;
-  padding-left: 0;
-}
-
-.recommendation-item {
-  margin-bottom: 1rem;
-  padding-bottom: 0.5rem;
-  border-bottom: 1px solid #ddd;
-  color: #333;
-}
-
-/* Info and error texts */
-.info {
-  color: #555;
-}
-
-.error {
-  color: #c62828;
-}
-
-/* --- Mobile Responsive Styles --- */
-
-@media (max-width: 600px) {
+/* Responsive design for mobile */
+@media (max-width: 700px) {
+  .header-content {
+    flex-direction: column;
+    gap: 1rem;
+    align-items: flex-start;
+  }
+  .logo {
+    font-size: 1.5rem;
+  }
   .main {
-    flex-wrap: wrap;
-    justify-content: center;
+    padding: 1rem 0.5rem;
+  }
+  .card {
     padding: 1rem;
+    max-width: 98vw;
   }
-
-  .sidebar {
-    flex: 1 1 100%;
-    max-height: none;
-    padding: 0.75rem;
-    margin-bottom: 1rem;
+  .site-footer {
+    font-size: 0.95rem;
+    padding: 0.7rem 0;
   }
+}
 
-  .book-list {
-    max-height: 300px;
+/* Accessibility: visible focus for all interactive elements */
+a:focus, button:focus, input:focus, select:focus, textarea:focus {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--accent);
+}
+
+/* Example for book covers (if used) */
+.book-cover {
+  width: 48px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px #1976d222;
+}
+.cover-large {
+  width: 120px;
+  height: 180px;
+  object-fit: cover;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px #1976d244;
+  transition: transform 0.2s;
+}
+.cover-large:active {
+  transform: scale(0.97);
+}
+
+/* Hide scrollbars on mobile for cleaner look */
+@media (max-width: 700px) {
+  ::-webkit-scrollbar {
+    display: none;
   }
-
-  .book-item {
-    padding: 1rem 1.25rem;
-    font-size: 1.2rem;
-  }
-
-  .load-more-button {
-    padding: 1rem 1.5rem;
-    font-size: 1.1rem;
-  }
-
-  .content {
-    flex: 1 1 100%;
-    padding: 1rem;
-    max-height: none;
-  }
-
-  .button {
-    width: 100%;
-    padding: 1rem 1.75rem;
-    font-size: 1.1rem;
+  html {
+    scrollbar-width: none;
   }
 }

@@ -288,75 +288,6 @@ function App() {
 
   return (
     <>
-      {/* Theme Switcher Button */}
-      <div style={{position: 'fixed', top: 24, right: 32, zIndex: 10002}}>
-        <button
-          className="theme-switcher"
-          aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-          onClick={toggleTheme}
-          style={{
-            width: 48, height: 48, borderRadius: '50%', background: theme === 'dark' ? '#222' : '#fff', boxShadow: '0 2px 8px #0002', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28, color: theme === 'dark' ? '#ffd600' : '#1976d2', position: 'relative', marginBottom: 8
-          }}
-        >
-          <span style={{fontSize: 28}}>{theme === 'dark' ? '🌙' : '☀️'}</span>
-        </button>
-      </div>
-      {/* Queue Icon and Dropdown */}
-      <div style={{position: 'fixed', top: 80, right: 32, zIndex: 10001}}>
-        <button
-          className="queue-icon"
-          aria-label="Show requests queue"
-          onClick={toggleQueue}
-          style={{
-            width: 48, height: 48, borderRadius: '50%', background: theme === 'dark' ? '#222' : '#fff', boxShadow: '0 2px 8px #0002', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28, color: '#1976d2', position: 'relative'
-          }}
-        >
-          <span style={{fontSize: 28}}>🕑</span>
-        </button>
-        {showQueue && (
-          <div className="queue-dropdown" style={{position: 'absolute', top: 56, right: 0, minWidth: 320, background: theme === 'dark' ? '#222' : '#fff', borderRadius: 12, boxShadow: '0 4px 24px #0003', padding: '1em', maxHeight: 400, overflowY: 'auto', color: theme === 'dark' ? '#eee' : '#222'}}>
-            <h3 style={{marginTop: 0, marginBottom: '0.5em', fontWeight: 600, fontSize: '1.1em'}}>Requests Queue</h3>
-            {queueBooks.length === 0 ? (
-              <p style={{color: theme === 'dark' ? '#888' : '#888'}}>No requests yet.</p>
-            ) : (
-              <ul style={{listStyle: 'none', padding: 0, margin: 0}}>
-                {queueBooks.map((book, i) => (
-                  <li key={i} style={{padding: '0.5em 0', borderBottom: theme === 'dark' ? '1px solid #444' : '1px solid #eee', display: 'flex', alignItems: 'center', gap: '8px'}}>
-                    <div style={{flex: 1}}>
-                      <strong>{book.title || book.book_id}</strong><br/>
-                      <small>{book.authors || ''}</small><br/>
-                      <span style={{color: '#888', fontSize: '0.9em'}}>Requested at: {book.requested_at}</span>
-                    </div>
-                    {book.title && book.authors && (
-                      <>
-                        <a
-                          href={`https://z-library.sk/s/${encodeURIComponent(book.title + ' ' + book.authors)}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          title="Search on Z-Library"
-                          style={{marginLeft: '4px', display: 'inline-flex', alignItems: 'center'}}
-                        >
-                          {/* Download arrow icon */}
-                          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1976d2" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14"/><polyline points="19 12 12 19 5 12"/></svg>
-                        </a>
-                        <a
-                          href={`https://www.google.com/search?q=${encodeURIComponent(book.title + ' - ' + book.authors)}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          title="Search on Google"
-                          style={{marginLeft: '4px', display: 'inline-flex', alignItems: 'center'}}
-                        >
-                          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 48 48" style={{ verticalAlign: 'middle' }}><path fill="#4285F4" d="M43.6 20.5H42V20H24v8h11.3c-1.6 4.3-5.7 7-11.3 7-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l6-5.8C34.5 5.5 29.6 3 24 3 12.9 3 4 11.9 4 23s8.9 20 20 20c11.1 0 20-9 20-20 0-1.3-.1-2.7-.4-4.1z"/><path fill="#34A853" d="M6.3 14.7l6.6 4.8C14.5 16.1 18.9 13 24 13c3.1 0 5.9 1.2 8 3.1l6-5.8C34.5 5.5 29.6 3 24 3 14.7 3 6.6 9.6 6.3 14.7z"/><path fill="#FBBC05" d="M24 43c5.3 0 10.2-2 13.9-5.2l-6.4-5.2C29.2 34.7 26.7 36 24 36c-5.5 0-10.1-3.5-11.7-8.3l-6.6 5.1C9.7 39.7 16.3 43 24 43z"/><path fill="#EA4335" d="M43.6 20.5H42V20H24v8h11.3c-1.3 3.5-4.7 6-9.3 6-5.5 0-10.1-3.5-11.7-8.3l-6.6 5.1C9.7 39.7 16.3 43 24 43c5.3 0 10.2-2 13.9-5.2l-6.4-5.2C29.2 34.7 26.7 36 24 36c-5.5 0-10.1-3.5-11.7-8.3l-6.6 5.1C9.7 39.7 16.3 43 24 43z"/></svg>
-                        </a>
-                      </>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-      </div>
       {showWarning && (
         <div className="modal-overlay" style={{zIndex: 10000}} role="dialog" aria-modal="true" aria-label="Warning dialog" ref={warningModalRef}>
           <div className="llm-warning-modal" onClick={e => e.stopPropagation()}>
@@ -554,6 +485,82 @@ function App() {
             )}
           </section>
         </main>
+        <footer className="site-footer">
+          <div className="footer-content" style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', maxWidth: 1200, margin: '0 auto', width: '100%'}}>
+            <div className="footer-links">
+              © 2025 <a href="mailto:me@marcobertorello.it">Marco Bertorello</a>
+              | <a href="https://gitlab.bertorello.info/marco/bookseerr" target="_blank" rel="noopener">Download</a>
+              | <a href="https://www.gnu.org/licenses/gpl-3.0.en.html" target="_blank" rel="noopener">License</a>
+            </div>
+            <div className="footer-buttons" style={{display: 'flex', gap: '0.5em'}}>
+              <button
+                className="theme-switcher"
+                aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+                onClick={toggleTheme}
+                style={{
+                  width: 32, height: 32, borderRadius: '50%', background: theme === 'dark' ? '#222' : '#fff', boxShadow: '0 2px 8px #0002', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, color: theme === 'dark' ? '#ffd600' : '#1976d2', position: 'relative'
+                }}
+              >
+                <span style={{fontSize: 18}}>{theme === 'dark' ? '🌙' : '☀️'}</span>
+              </button>
+              <div style={{position: 'relative'}}>
+                <button
+                  className="queue-icon"
+                  aria-label="Show requests queue"
+                  onClick={toggleQueue}
+                  style={{
+                    width: 32, height: 32, borderRadius: '50%', background: theme === 'dark' ? '#222' : '#fff', boxShadow: '0 2px 8px #0002', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, color: '#1976d2', position: 'relative'
+                  }}
+                >
+                  <span style={{fontSize: 18}}>🕑</span>
+                </button>
+                {showQueue && (
+                  <div className="queue-dropdown" style={{position: 'absolute', bottom: 40, right: 0, minWidth: 320, background: theme === 'dark' ? '#222' : '#fff', borderRadius: 12, boxShadow: '0 4px 24px #0003', padding: '1em', maxHeight: 400, overflowY: 'auto', color: theme === 'dark' ? '#eee' : '#222', zIndex: 100}}>
+                    <h3 style={{marginTop: 0, marginBottom: '0.5em', fontWeight: 600, fontSize: '1.1em'}}>Requests Queue</h3>
+                    {queueBooks.length === 0 ? (
+                      <p style={{color: theme === 'dark' ? '#888' : '#888'}}>No requests yet.</p>
+                    ) : (
+                      <ul style={{listStyle: 'none', padding: 0, margin: 0}}>
+                        {queueBooks.map((book, i) => (
+                          <li key={i} style={{padding: '0.5em 0', borderBottom: theme === 'dark' ? '1px solid #444' : '1px solid #eee', display: 'flex', alignItems: 'center', gap: '8px'}}>
+                            <div style={{flex: 1}}>
+                              <strong>{book.title || book.book_id}</strong><br/>
+                              <small>{book.authors || ''}</small><br/>
+                              <span style={{color: '#888', fontSize: '0.9em'}}>Requested at: {book.requested_at}</span>
+                            </div>
+                            {book.title && book.authors && (
+                              <>
+                                <a
+                                  href={`https://z-library.sk/s/${encodeURIComponent(book.title + ' ' + book.authors)}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title="Search on Z-Library"
+                                  style={{marginLeft: '4px', display: 'inline-flex', alignItems: 'center'}}
+                                >
+                                  {/* Download arrow icon */}
+                                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1976d2" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14"/><polyline points="19 12 12 19 5 12"/></svg>
+                                </a>
+                                <a
+                                  href={`https://www.google.com/search?q=${encodeURIComponent(book.title + ' - ' + book.authors)}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title="Search on Google"
+                                  style={{marginLeft: '4px', display: 'inline-flex', alignItems: 'center'}}
+                                >
+                                  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 48 48" style={{ verticalAlign: 'middle' }}><path fill="#4285F4" d="M43.6 20.5H42V20H24v8h11.3c-1.6 4.3-5.7 7-11.3 7-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l6-5.8C34.5 5.5 29.6 3 24 3 12.9 3 4 11.9 4 23s8.9 20 20 20c11.1 0 20-9 20-20 0-1.3-.1-2.7-.4-4.1z"/><path fill="#34A853" d="M6.3 14.7l6.6 4.8C14.5 16.1 18.9 13 24 13c3.1 0 5.9 1.2 8 3.1l6-5.8C34.5 5.5 29.6 3 24 3 14.7 3 6.6 9.6 6.3 14.7z"/><path fill="#FBBC05" d="M24 43c5.3 0 10.2-2 13.9-5.2l-6.4-5.2C29.2 34.7 26.7 36 24 36c-5.5 0-10.1-3.5-11.7-8.3l-6.6 5.1C9.7 39.7 16.3 43 24 43z"/><path fill="#EA4335" d="M43.6 20.5H42V20H24v8h11.3c-1.3 3.5-4.7 6-9.3 6-5.5 0-10.1-3.5-11.7-8.3l-6.6 5.1C9.7 39.7 16.3 43 24 43c5.3 0 10.2-2 13.9-5.2l-6.4-5.2C29.2 34.7 26.7 36 24 36c-5.5 0-10.1-3.5-11.7-8.3l-6.6 5.1C9.7 39.7 16.3 43 24 43z"/></svg>
+                                </a>
+                              </>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </footer>
       </div>
     </>
   );
