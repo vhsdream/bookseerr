@@ -1,3 +1,7 @@
+
+// API key for authentication (injected at build/runtime, do not hardcode for public deployments)
+const API_KEY = window.API_KEY || "your-secure-api-key-here";
+
 const { useState, useEffect, useRef } = React;
 
 function App() {
@@ -22,7 +26,9 @@ function App() {
 
   // Fetch queue books from backend
   function fetchQueueBooks() {
-    fetch('/api/requested?details=1')
+    fetch('/api/requested?details=1', {
+      headers: { 'X-API-KEY': API_KEY }
+    })
       .then(res => res.json())
       .then(data => setQueueBooks(data.books || []))
       .catch(() => setQueueBooks([]));
@@ -59,12 +65,16 @@ function App() {
 
   // Show warning modal on first visit and fetch CSRF token and requested books
   useEffect(() => {
-    fetch('/api/csrf-token')
+    fetch('/api/csrf-token', {
+      headers: { 'X-API-KEY': API_KEY }
+    })
       .then(res => res.json())
       .then(data => setCsrfToken(data.csrf_token))
       .catch(() => setError("Could not initialize app security. Please refresh the page."));
 
-    fetch('/api/requested')
+    fetch('/api/requested', {
+      headers: { 'X-API-KEY': API_KEY }
+    })
       .then(res => res.json())
       .then(data => setRequestedIds(data.requested || []))
       .catch(() => setRequestedIds([]));
@@ -168,7 +178,9 @@ function App() {
       url = `/api/search?q=${encodeURIComponent(query)}&limit=${PAGE_SIZE}&offset=${nextOffset}`;
     }
 
-    fetch(url)
+    fetch(url, {
+      headers: { 'X-API-KEY': API_KEY }
+    })
       .then(res => res.json())
       .then(data => {
         if (!data.books || data.books.length === 0) {
@@ -217,7 +229,9 @@ function App() {
     setError(null);
     setIsCoverOpen(false);
 
-    fetch(`/api/book/${book.id}`)
+    fetch(`/api/book/${book.id}`, {
+      headers: { 'X-API-KEY': API_KEY }
+    })
       .then(res => {
         if (!res.ok) throw new Error("Book not found");
         return res.json();
@@ -237,7 +251,8 @@ function App() {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "x-csrf-token": csrfToken
+        "x-csrf-token": csrfToken,
+        "X-API-KEY": API_KEY
       },
       body: JSON.stringify({ book_id: selectedBook.id, language: browserLang }),
     })
@@ -251,7 +266,9 @@ function App() {
         setRecommendations(data.result || []);
         setLoadingRecs(false);
         // After getting recommendations, refresh requested IDs
-        fetch('/api/requested')
+        fetch('/api/requested', {
+          headers: { 'X-API-KEY': API_KEY }
+        })
           .then(res => res.json())
           .then(data => setRequestedIds(data.requested || []))
           .catch(() => {});
@@ -267,7 +284,8 @@ function App() {
   fetch(`/api/request/${encodeURIComponent(bookId)}`, {
       method: "POST",
       headers: {
-        "x-csrf-token": csrfToken
+        "x-csrf-token": csrfToken,
+        "X-API-KEY": API_KEY
       }
     })
       .then(res => {
@@ -361,8 +379,8 @@ function App() {
             {!selectedBook && <p className="info">Click a book on the left to see details here.</p>}
             {selectedBook && (
               <>
-                <div className="details-flex">
-                  <div className="cover-center">
+                <div className="details-flex" style={{ display: 'flex', alignItems: 'flex-start', gap: '2em' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                     <img
                       src={`/api/cover/${selectedBook.id}.jpg`}
                       alt={`${selectedBook.title} cover`}
@@ -374,24 +392,25 @@ function App() {
                       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') setIsCoverOpen(true); }}
                       ref={coverTriggerRef}
                     />
-                    <small className="cover-hint">
+                    <small className="cover-hint" style={{ display: 'block', marginTop: '0.5em', color: '#888' }}>
                       Click to enlarge
                     </small>
                   </div>
-                  <div className="book-details">
+                  <div className="book-details" style={{ flex: 1 }}>
                     <p><strong>Title:</strong> {selectedBook.title}</p>
                     <p><strong>Authors:</strong> {selectedBook.authors}</p>
                     <p><strong>Tags:</strong> {selectedBook.tags || "None"}</p>
                     <p><strong>ISBN:</strong> {selectedBook.isbn || "N/A"}</p>
-                    <button
-                      onClick={getRecommendations}
-                      disabled={loadingRecs}
-                      className="button"
-                    >
-                      {loadingRecs ? "Loading recommendations..." : "Get Recommendations"}
-                    </button>
                   </div>
                 </div>
+                <button
+                  onClick={getRecommendations}
+                  disabled={loadingRecs}
+                  className="button"
+                  style={{ marginTop: '2em' }}
+                >
+                  {loadingRecs ? "Loading recommendations..." : "Get Recommendations"}
+                </button>
                 {recommendations.length > 0 && (
                   <div className="recommendations-section">
                     <h3>Recommendations</h3>
@@ -402,23 +421,23 @@ function App() {
                           className="recommendation-item"
                           style={{ display: "flex", gap: "16px", alignItems: "flex-start", padding: "12px 0" }}
                         >
-                          {rec.id ? (
-                            <>
-                              <img
-                                src={`/api/cover/${rec.id}.jpg`}
-                                alt={rec.title ? `${rec.title} cover` : `Book cover`}
-                                className="book-cover"
-                                style={{ flexShrink: 0 }}
-                                onError={e => {
-                                  e.target.src = "/placeholder_cover.png";
-                                  e.target.alt = rec.title ? `No cover available for ${rec.title}` : "No cover available";
-                                }}
-                              />
-                              <div style={{ flex: 1 }}>
-                                <strong>{rec.title}</strong> — {rec.authors}
-                                <br />
-                                <em className="rec-reason">{rec.reason}</em>
-                              </div>
+                          <>
+                            <img
+                              src={rec.id ? `/api/cover/${rec.id}.jpg` : "/placeholder_cover.png"}
+                              alt={rec.title ? `${rec.title} cover` : `Book cover`}
+                              className="book-cover"
+                              style={{ flexShrink: 0 }}
+                              onError={e => {
+                                e.target.src = "/placeholder_cover.png";
+                                e.target.alt = rec.title ? `No cover available for ${rec.title}` : "No cover available";
+                              }}
+                            />
+                            <div style={{ flex: 1 }}>
+                              <strong>{rec.title}</strong> — {rec.authors}
+                              <br />
+                              <em className="rec-reason">{rec.reason}</em>
+                            </div>
+                            {rec.id ? (
                               <a
                                 href={`/api/download/${rec.id}`}
                                 className="button button-download"
@@ -427,33 +446,28 @@ function App() {
                               >
                                 Download
                               </a>
-                            </>
-                          ) : (
-                            <>
-                              <div style={{ flex: 1 }}>
-                                <strong>{rec.title}</strong> — {rec.authors}
-                                <br />
-                                <em className="rec-reason">{rec.reason}</em>
-                              </div>
-                              <button
-                                className="button button-request"
-                                style={{ marginLeft: "auto", marginTop: "0.5em" }}
-                                onClick={() => handleRequestBook(rec.title + '|' + rec.authors)}
-                                disabled={requestedIds.includes(rec.title + '|' + rec.authors)}
-                              >
-                                {requestedIds.includes(rec.title + '|' + rec.authors) ? "Requested" : "Request"}
-                              </button>
-                              <button
-                                className="button button-google"
-                                style={{ marginLeft: "0.5em", marginTop: "0.5em", background: '#4285F4', color: 'white', border: 'none', borderRadius: '4px', padding: '0.5em 1em', display: 'inline-flex', alignItems: 'center', gap: '0.5em' }}
-                                title="Search on Google"
-                                onClick={() => window.open(`https://www.google.com/search?q=${encodeURIComponent(rec.title + ' - ' + rec.authors)}`, '_blank')}
-                              >
-                                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 48 48" style={{ verticalAlign: 'middle' }}><path fill="#4285F4" d="M43.6 20.5H42V20H24v8h11.3c-1.6 4.3-5.7 7-11.3 7-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l6-5.8C34.5 5.5 29.6 3 24 3 12.9 3 4 11.9 4 23s8.9 20 20 20c11.1 0 20-9 20-20 0-1.3-.1-2.7-.4-4.1z"/><path fill="#34A853" d="M6.3 14.7l6.6 4.8C14.5 16.1 18.9 13 24 13c3.1 0 5.9 1.2 8 3.1l6-5.8C34.5 5.5 29.6 3 24 3 14.7 3 6.6 9.6 6.3 14.7z"/><path fill="#FBBC05" d="M24 43c5.3 0 10.2-2 13.9-5.2l-6.4-5.2C29.2 34.7 26.7 36 24 36c-5.5 0-10.1-3.5-11.7-8.3l-6.6 5.1C9.7 39.7 16.3 43 24 43z"/><path fill="#EA4335" d="M43.6 20.5H42V20H24v8h11.3c-1.3 3.5-4.7 6-9.3 6-5.5 0-10.1-3.5-11.7-8.3l-6.6 5.1C9.7 39.7 16.3 43 24 43c5.3 0 10.2-2 13.9-5.2l-6.4-5.2C29.2 34.7 26.7 36 24 36c-5.5 0-10.1-3.5-11.7-8.3l-6.6 5.1C9.7 39.7 16.3 43 24 43z"/></svg>
-                                Google
-                              </button>
-                            </>
-                          )}
+                            ) : (
+                              <>
+                                <button
+                                  className="button button-request"
+                                  style={{ marginLeft: "auto", marginTop: "0.5em" }}
+                                  onClick={() => handleRequestBook(rec.title + '|' + rec.authors)}
+                                  disabled={requestedIds.includes(rec.title + '|' + rec.authors)}
+                                >
+                                  {requestedIds.includes(rec.title + '|' + rec.authors) ? "Requested" : "Request"}
+                                </button>
+                                <button
+                                  className="button button-google"
+                                  style={{ marginLeft: "0.5em", marginTop: "0.5em", background: '#4285F4', color: 'white', border: 'none', borderRadius: '4px', padding: '0.5em 1em', display: 'inline-flex', alignItems: 'center', gap: '0.5em' }}
+                                  title="Search on Google"
+                                  onClick={() => window.open(`https://www.google.com/search?q=${encodeURIComponent(rec.title + ' - ' + rec.authors)}`, '_blank')}
+                                >
+                                  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 48 48" style={{ verticalAlign: 'middle' }}><path fill="#4285F4" d="M43.6 20.5H42V20H24v8h11.3c-1.6 4.3-5.7 7-11.3 7-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l6-5.8C34.5 5.5 29.6 3 24 3 12.9 3 4 11.9 4 23s8.9 20 20 20c11.1 0 20-9 20-20 0-1.3-.1-2.7-.4-4.1z"/><path fill="#34A853" d="M6.3 14.7l6.6 4.8C14.5 16.1 18.9 13 24 13c3.1 0 5.9 1.2 8 3.1l6-5.8C34.5 5.5 29.6 3 24 3 14.7 3 6.6 9.6 6.3 14.7z"/><path fill="#FBBC05" d="M24 43c5.3 0 10.2-2 13.9-5.2l-6.4-5.2C29.2 34.7 26.7 36 24 36c-5.5 0-10.1-3.5-11.7-8.3l-6.6 5.1C9.7 39.7 16.3 43 24 43z"/><path fill="#EA4335" d="M43.6 20.5H42V20H24v8h11.3c-1.3 3.5-4.7 6-9.3 6-5.5 0-10.1-3.5-11.7-8.3l-6.6 5.1C9.7 39.7 16.3 43 24 43c5.3 0 10.2-2 13.9-5.2l-6.4-5.2C29.2 34.7 26.7 36 24 36c-5.5 0-10.1-3.5-11.7-8.3l-6.6 5.1C9.7 39.7 16.3 43 24 43z"/></svg>
+                                  Google
+                                </button>
+                              </>
+                            )}
+                          </>
                         </li>
                       ))}
                     </ul>

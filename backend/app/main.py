@@ -1,25 +1,30 @@
 
+
 import os
+MAX_RETRIES = 3
+TIMEOUT_SECONDS = 30
 import re
 import json
 import httpx
 import sqlite3
 import asyncio
 import logging
-from starlette.responses import JSONResponse
 import secrets
+import glob
+import sys
+import threading
+import time
 from fastapi import FastAPI, HTTPException, Query, Request, Response
-from pydantic import BaseModel, Field, ValidationError
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-# slowapi imports
+from pydantic import BaseModel, Field, ValidationError
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.responses import JSONResponse
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 
-# Security headers middleware
-from starlette.middleware.base import BaseHTTPMiddleware
-
+# --- Security headers middleware ---
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
         response = await call_next(request)
@@ -34,18 +39,32 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             "connect-src 'self'; "
             "font-src 'self' data:; "
         )
-        # Only set HSTS if running behind HTTPS
         if request.url.scheme == 'https':
             response.headers['Strict-Transport-Security'] = 'max-age=63072000; includeSubDomains; preload'
         return response
 
+# --- API Key middleware ---
+API_KEY = os.environ.get("API_KEY")
+if not API_KEY:
+    raise ValueError("API_KEY environment variable not set.")
+
+class APIKeyMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request, call_next):
+        # Only require API key for /api/ endpoints
+        # Require API key for /api/ endpoints except /api/cover/
+        if request.url.path.startswith("/api/") and not request.url.path.startswith("/api/cover/"):
+            api_key = request.headers.get("X-API-KEY")
+            print(f"[APIKeyMiddleware] Received X-API-KEY: {api_key!r}, Expected: {API_KEY!r}")
+            if not api_key or api_key != API_KEY:
+                return JSONResponse({"detail": "Invalid or missing API key."}, status_code=401)
+        return await call_next(request)
+
+# --- CSRF middleware ---
 CSRF_TOKEN_HEADER = "x-csrf-token"
 CSRF_COOKIE_NAME = "csrftoken"
 
 class CSRFMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
-        # For GET or other safe methods, set a CSRF cookie if one is not already present.
-        # This avoids the race condition of setting a new cookie on every GET request.
         if request.method in ("GET", "HEAD", "OPTIONS"):
             response = await call_next(request)
             if not request.cookies.get(CSRF_COOKIE_NAME):
@@ -53,64 +72,37 @@ class CSRFMiddleware(BaseHTTPMiddleware):
                 response.set_cookie(
                     CSRF_COOKIE_NAME,
                     token,
-                    httponly=False,  # Must be accessible to JS
+                    httponly=False,
                     samesite="Lax"
                 )
             return response
-
-        # For unsafe methods, require and validate the token from the header against the cookie.
         cookie_token = request.cookies.get(CSRF_COOKIE_NAME)
         header_token = request.headers.get(CSRF_TOKEN_HEADER)
-
         if not cookie_token or not header_token or not secrets.compare_digest(cookie_token, header_token):
             return JSONResponse({"detail": "CSRF token invalid."}, status_code=403)
-        
-        # If validation is successful, proceed with the request without rotating the token.
-        # The token will remain valid for the duration of the user's session.
         return await call_next(request)
 
+# --- FastAPI app setup ---
 APP = FastAPI(title="Calibre → Ollama Recommender")
-# Add security headers middleware
 APP.add_middleware(SecurityHeadersMiddleware)
+APP.add_middleware(APIKeyMiddleware)
 APP.add_middleware(CSRFMiddleware)
-# Add rate limiter
 limiter = Limiter(key_func=get_remote_address)
 APP.state.limiter = limiter
 APP.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
-
-# Debug endpoint to confirm running code
-@APP.get("/api/debug-alive")
-def debug_alive():
-    return {"status": "alive", "message": "This is the running FastAPI instance."}
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
+# --- Environment variables ---
 OLLAMA_SERVER_URL = os.environ.get("OLLAMA_SERVER_URL")
 if not OLLAMA_SERVER_URL:
     raise ValueError("OLLAMA_SERVER_URL environment variable not set.")
-
 OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "gemma3:27b")
-
-MAX_RETRIES = 3
-TIMEOUT_SECONDS = 30
-
-APP = FastAPI(title="Calibre → Ollama Recommender")
-# Add security headers middleware
-APP.add_middleware(SecurityHeadersMiddleware)
-APP.add_middleware(CSRFMiddleware)
-# Add rate limiter
-limiter = Limiter(key_func=get_remote_address)
-APP.state.limiter = limiter
-APP.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
-
 CALIBRE_DB_PATH = os.environ.get("CALIBRE_DB_PATH")
 if not CALIBRE_DB_PATH:
     raise ValueError("CALIBRE_DB_PATH environment variable not set.")
-
 FRONTEND_DIR = os.environ.get("FRONTEND_DIR")
 if not FRONTEND_DIR:
     raise ValueError("FRONTEND_DIR environment variable not set.")
-
-# Path for writable app data DB (for requests)
 APPDATA_DB_PATH = os.environ.get("APPDATA_DB_PATH", "/app/data/appdata.db")
 
 def get_appdata_conn():
