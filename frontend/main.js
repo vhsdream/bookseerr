@@ -1,10 +1,19 @@
 
-// API key for authentication (injected at build/runtime, do not hardcode for public deployments)
-const API_KEY = window.API_KEY || "your-secure-api-key-here";
+
+// API key for authentication, fetched from backend config
 
 const { useState, useEffect, useRef } = React;
 
 function App() {
+  const [apiKey, setApiKey] = useState(null);
+  // Fetch API key from backend config
+  useEffect(() => {
+    fetch('/api/config')
+      .then(res => res.json())
+      .then(data => {
+        setApiKey(data.API_KEY);
+      });
+  }, []);
   // Theme switcher state and logic
   const [theme, setTheme] = useState(() => {
     if (typeof window !== 'undefined') {
@@ -26,8 +35,9 @@ function App() {
 
   // Fetch queue books from backend
   function fetchQueueBooks() {
+    if (!apiKey) return;
     fetch('/api/requested?details=1', {
-      headers: { 'X-API-KEY': API_KEY }
+      headers: { 'X-API-KEY': apiKey }
     })
       .then(res => res.json())
       .then(data => setQueueBooks(data.books || []))
@@ -65,15 +75,16 @@ function App() {
 
   // Show warning modal on first visit and fetch CSRF token and requested books
   useEffect(() => {
+    if (!apiKey) return;
     fetch('/api/csrf-token', {
-      headers: { 'X-API-KEY': API_KEY }
+      headers: { 'X-API-KEY': apiKey }
     })
       .then(res => res.json())
       .then(data => setCsrfToken(data.csrf_token))
       .catch(() => setError("Could not initialize app security. Please refresh the page."));
 
     fetch('/api/requested', {
-      headers: { 'X-API-KEY': API_KEY }
+      headers: { 'X-API-KEY': apiKey }
     })
       .then(res => res.json())
       .then(data => setRequestedIds(data.requested || []))
@@ -85,7 +96,7 @@ function App() {
     } else {
       setShowWarning(false);
     }
-  }, []);
+  }, [apiKey]);
 
   function closeWarning() {
   setShowWarning(false);
@@ -178,8 +189,9 @@ function App() {
       url = `/api/search?q=${encodeURIComponent(query)}&limit=${PAGE_SIZE}&offset=${nextOffset}`;
     }
 
+    if (!apiKey) return;
     fetch(url, {
-      headers: { 'X-API-KEY': API_KEY }
+      headers: { 'X-API-KEY': apiKey }
     })
       .then(res => res.json())
       .then(data => {
@@ -199,10 +211,12 @@ function App() {
       });
   };
 
-  // Initial load
+  // Initial load: fetch books only after API key is loaded
   useEffect(() => {
-    fetchBooks(0, "");
-  }, []);
+    if (apiKey) {
+      fetchBooks(0, "");
+    }
+  }, [apiKey]);
 
   // Debounce search input and fetch accordingly
   useEffect(() => {
@@ -229,8 +243,9 @@ function App() {
     setError(null);
     setIsCoverOpen(false);
 
+    if (!apiKey) return;
     fetch(`/api/book/${book.id}`, {
-      headers: { 'X-API-KEY': API_KEY }
+      headers: { 'X-API-KEY': apiKey }
     })
       .then(res => {
         if (!res.ok) throw new Error("Book not found");
@@ -247,12 +262,13 @@ function App() {
     setError(null);
 
     const browserLang = navigator.language || navigator.userLanguage || "en";
+    if (!apiKey) return;
     fetch("/api/recommend", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "x-csrf-token": csrfToken,
-        "X-API-KEY": API_KEY
+        "X-API-KEY": apiKey
       },
       body: JSON.stringify({ book_id: selectedBook.id, language: browserLang }),
     })
@@ -266,8 +282,9 @@ function App() {
         setRecommendations(data.result || []);
         setLoadingRecs(false);
         // After getting recommendations, refresh requested IDs
+        if (!apiKey) return;
         fetch('/api/requested', {
-          headers: { 'X-API-KEY': API_KEY }
+          headers: { 'X-API-KEY': apiKey }
         })
           .then(res => res.json())
           .then(data => setRequestedIds(data.requested || []))
@@ -281,11 +298,12 @@ function App() {
 
   function handleRequestBook(bookId) {
     if (!csrfToken || !bookId) return;
+  if (!apiKey) return;
   fetch(`/api/request/${encodeURIComponent(bookId)}`, {
       method: "POST",
       headers: {
         "x-csrf-token": csrfToken,
-        "X-API-KEY": API_KEY
+        "X-API-KEY": apiKey
       }
     })
       .then(res => {
@@ -405,11 +423,15 @@ function App() {
                 </div>
                 <button
                   onClick={getRecommendations}
-                  disabled={loadingRecs}
+                  disabled={loadingRecs || !apiKey || !csrfToken}
                   className="button"
                   style={{ marginTop: '2em' }}
                 >
-                  {loadingRecs ? "Loading recommendations..." : "Get Recommendations"}
+                  {loadingRecs
+                    ? "Loading recommendations..."
+                    : (!apiKey || !csrfToken)
+                      ? "Loading..."
+                      : "Get Recommendations"}
                 </button>
                 {recommendations.length > 0 && (
                   <div className="recommendations-section">
