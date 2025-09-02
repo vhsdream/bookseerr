@@ -220,18 +220,20 @@ function App() {
 
   // Debounce search input and fetch accordingly
   useEffect(() => {
-    setError(null);
-    setSelectedBook(null);
-    setRecommendations([]);
-    setAllLoaded(false);
-    setIsCoverOpen(false);
+    // Only trigger search if user has typed something
+    if (searchTerm.trim() !== "") {
+      setError(null);
+      setSelectedBook(null);
+      setRecommendations([]);
+      setAllLoaded(false);
+      setIsCoverOpen(false);
 
-    if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+      if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
 
-    searchTimeoutRef.current = setTimeout(() => {
-      fetchBooks(0, searchTerm);
-    }, 400);
-
+      searchTimeoutRef.current = setTimeout(() => {
+        fetchBooks(0, searchTerm);
+      }, 400);
+    }
     return () => {
       if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
     };
