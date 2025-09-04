@@ -552,55 +552,118 @@ if not os.path.exists(FRONTEND_DIR):
 # Download endpoint for .epub files
 @APP.get("/api/download/{book_id}")
 @limiter.limit("30/minute")
-def download_epub(request: Request, book_id: int):
-    print(f"[DEBUG] /api/download/{book_id} endpoint called")
+async def download_epub(request: Request, book_id: int):
+    """
+    Secure endpoint for downloading EPUB files with comprehensive input validation.
+    
+    Args:
+        request: The incoming request object
+        book_id: The ID of the book to download (must be a positive integer)
+        
+    Returns:
+        FileResponse: The EPUB file for download
+        
+    Raises:
+        HTTPException: With appropriate status code and error message if validation fails
+    """
+    # Input validation
     if not isinstance(book_id, int) or book_id <= 0:
-        raise HTTPException(status_code=400, detail="Invalid book ID format.")
-
-    conn = get_conn()
-    row = conn.execute("SELECT path FROM books WHERE id = ?", (book_id,)).fetchone()
-    debug_lines = []
-    debug_lines.append(f"Download requested for book_id={book_id}")
+        logging.warning(f"Invalid book_id format: {book_id}")
+        raise HTTPException(status_code=400, detail="Invalid book ID format. Must be a positive integer.")
+    
+    # Log the download attempt
     logging.info(f"Download requested for book_id={book_id}")
-    if not row:
-        logging.error(f"Book id {book_id} not found in DB.")
-        raise HTTPException(status_code=404, detail="Book not found.")
-    if not row["path"]:
-        logging.error(f"Book id {book_id} has no path in DB.")
-        raise HTTPException(status_code=404, detail="Book path not found.")
-
-    base_dir = os.path.abspath("/books")
-    book_folder_name = row["path"]
-    debug_lines.append(f"Book id {book_id} path from DB: {book_folder_name}")
-    logging.info(f"Book id {book_id} path from DB: {book_folder_name}")
-    if ".." in book_folder_name or book_folder_name.startswith("/"):
-        logging.error(f"Book id {book_id} has invalid path component: {book_folder_name}")
-        raise HTTPException(status_code=400, detail="Invalid path component found.")
-    book_path = os.path.abspath(os.path.join(base_dir, book_folder_name))
-    debug_lines.append(f"Resolved book path for book_id={book_id}: {book_path}")
-    logging.info(f"Resolved book path for book_id={book_id}: {book_path}")
-    if not book_path.startswith(base_dir):
-        logging.error(f"Book id {book_id} resolved path is outside base_dir: {book_path}")
-        raise HTTPException(status_code=400, detail="Invalid path specified.")
-    if not os.path.exists(book_path):
-        logging.error(f"Book folder does not exist: {book_path}")
-        raise HTTPException(status_code=404, detail="Book folder not found.")
-
-    # Find .epub file in the book folder using glob for robustness
-    import glob
-    epub_candidates = glob.glob(os.path.join(book_path, "*.epub"))
-    debug_lines.append(f"Epub candidates for book_id={book_id}: {epub_candidates}")
-    logging.info(f"Epub candidates for book_id={book_id}: {epub_candidates}")
-    if not epub_candidates:
-        logging.warning(f"No .epub file found for book_id={book_id} in {book_path}")
-        raise HTTPException(status_code=404, detail="No .epub file found for this book.")
-    epub_path = epub_candidates[0]
-    filename = os.path.basename(epub_path)
-    debug_lines.append(f"Serving epub for book_id={book_id}: {epub_path}")
-    logging.info(f"Serving epub for book_id={book_id}: {epub_path}")
-
-
-    return FileResponse(epub_path, media_type="application/epub+zip", filename=filename)
+    
+    try:
+        # Get book information from database
+        conn = get_conn()
+        row = conn.execute("SELECT path, title FROM books WHERE id = ?", (book_id,)).fetchone()
+        
+        if not row or not row.get("path"):
+            logging.warning(f"Book not found or has no path: id={book_id}")
+            raise HTTPException(status_code=404, detail="Book not found or invalid.")
+        
+        # Sanitize and validate the path
+        base_dir = os.path.abspath("/books")
+        book_folder_name = row["path"].strip()
+        
+        # Additional path validation
+        if not book_folder_name or any(sep in book_folder_name for sep in ('..', '//', '~', '\\')):
+            logging.error(f"Suspicious path component in book_id={book_id}: {book_folder_name}")
+            raise HTTPException(status_code=400, detail="Invalid path component.")
+            
+        # Construct and verify the full path
+        try:
+            book_path = os.path.abspath(os.path.join(base_dir, book_folder_name))
+            # Double check the resolved path is still within our base directory
+            if not os.path.abspath(book_path).startswith(os.path.abspath(base_dir)):
+                raise ValueError("Path traversal attempt detected")
+        except (ValueError, TypeError) as e:
+            logging.error(f"Path resolution error for book_id={book_id}: {str(e)}")
+            raise HTTPException(status_code=400, detail="Invalid path specified.")
+            
+        # Verify the path exists and is accessible
+        if not os.path.exists(book_path) or not os.path.isdir(book_path):
+            logging.error(f"Book directory not found or inaccessible: {book_path}")
+            raise HTTPException(status_code=404, detail="Book directory not found.")
+            
+        # Find EPUB files in the directory
+        try:
+            epub_files = [f for f in os.listdir(book_path) 
+                         if f.lower().endswith('.epub') 
+                         and os.path.isfile(os.path.join(book_path, f))]
+            
+            if not epub_files:
+                logging.warning(f"No EPUB files found in directory: {book_path}")
+                raise HTTPException(status_code=404, detail="No EPUB file available for this book.")
+                
+            # Use the first EPUB file found
+            epub_filename = epub_files[0]
+            epub_path = os.path.join(book_path, epub_filename)
+            
+            # Additional security check before serving the file
+            if not os.path.isfile(epub_path):
+                raise HTTPException(status_code=404, detail="EPUB file not found.")
+                
+            # Generate a safe filename using the book title if available
+            safe_title = "".join(c if c.isalnum() or c in ' .-_' else '_' 
+                               for c in row.get("title", f"book_{book_id}")
+                              ).strip()
+            download_filename = f"{safe_title}.epub"
+            
+            # Log successful file serving
+            logging.info(f"Serving EPUB: {epub_path} as {download_filename}")
+            
+            # Return the file with security headers
+            response = FileResponse(
+                epub_path,
+                media_type="application/epub+zip",
+                filename=download_filename,
+                headers={
+                    "Content-Disposition": f"attachment; filename=\"{download_filename}\"",
+                    "X-Content-Type-Options": "nosniff",
+                    "X-Frame-Options": "DENY",
+                }
+            )
+            
+            return response
+            
+        except OSError as e:
+            logging.error(f"Filesystem error for book_id={book_id}: {str(e)}")
+            raise HTTPException(status_code=500, detail="Error accessing book files.")
+            
+    except sqlite3.Error as e:
+        logging.error(f"Database error for book_id={book_id}: {str(e)}")
+        raise HTTPException(status_code=500, detail="Database error occurred.")
+    
+    except HTTPException:
+        # Re-raise HTTP exceptions
+        raise
+        
+    except Exception as e:
+        # Catch-all for any other exceptions
+        logging.error(f"Unexpected error in download_epub for book_id={book_id}: {str(e)}")
+        raise HTTPException(status_code=500, detail="An unexpected error occurred.")
 
 # Ensure static files mount is last
 
