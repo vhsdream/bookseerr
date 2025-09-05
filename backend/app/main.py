@@ -379,25 +379,74 @@ def get_book(request: Request, book_id: int):
 
 @APP.get("/api/cover/{book_id}.jpg")
 @limiter.limit("60/minute")
-def get_cover(request: Request, book_id: int):
-    # Validate book_id
-    if not isinstance(book_id, int) or book_id <= 0:
-        raise HTTPException(status_code=400, detail="Invalid book ID format.")
+async def get_cover(request: Request, book_id: int):
+    """
+    Secure endpoint to serve book cover images with protection against:
+    - Directory traversal attacks
+    - Insecure Direct Object Reference (IDOR)
+    - Path manipulation
+    """
+    try:
+        # Validate book_id format
+        if not isinstance(book_id, int) or book_id <= 0:
+            raise HTTPException(status_code=400, detail="Invalid book ID format.")
 
-    conn = get_conn()
-    row = conn.execute("SELECT path FROM books WHERE id = ?", (book_id,)).fetchone()
-    if not row or not row["path"]:
-        raise HTTPException(status_code=404, detail="Book or path not found.")
+        # Get book metadata from database
+        conn = get_conn()
+        row = conn.execute(
+            "SELECT path FROM books WHERE id = ?",
+            (book_id,)
+        ).fetchone()
+        
+        if not row or not row["path"]:
+            raise HTTPException(status_code=404, detail="Book not found.")
 
-    # Sanitize the path to prevent directory traversal
-    base_dir = os.path.abspath("/books")
-    # The path from the database is relative to the Calibre library folder
-    # which is mounted at /books.
-    book_folder_name = row["path"]
-    
-    # Basic validation on the folder name from the DB
-    if ".." in book_folder_name or book_folder_name.startswith("/"):
-        raise HTTPException(status_code=400, detail="Invalid path component found.")
+        # Get the book's path and validate it
+        book_folder_name = row["path"]
+        
+        # Validate path components
+        if not book_folder_name or not isinstance(book_folder_name, str):
+            raise HTTPException(status_code=400, detail="Invalid book path.")
+            
+        # Check for path traversal attempts
+        if any(part in ('.', '..') for part in book_folder_name.split(os.sep)):
+            raise HTTPException(status_code=400, detail="Invalid path component.")
+            
+        # Normalize the path to prevent directory traversal
+        base_dir = os.path.abspath("/books")
+        cover_path = os.path.normpath(os.path.join(base_dir, book_folder_name, "cover.jpg"))
+        
+        # Verify the final path is within the base directory
+        if not os.path.abspath(cover_path).startswith(base_dir):
+            raise HTTPException(status_code=400, detail="Invalid path.")
+            
+        # Check if file exists and is accessible
+        if not os.path.isfile(cover_path):
+            # Return a default cover image if cover.jpg doesn't exist
+            default_cover = os.path.join(os.path.dirname(__file__), "static", "default-cover.jpg")
+            if os.path.isfile(default_cover):
+                return FileResponse(default_cover, media_type="image/jpeg")
+            raise HTTPException(status_code=404, detail="Cover image not found.")
+            
+        # Set security headers for the image
+        headers = {
+            "Cache-Control": "public, max-age=86400",  # Cache for 24 hours
+            "X-Content-Type-Options": "nosniff",
+            "Content-Disposition": f'inline; filename="cover-{book_id}.jpg"'
+        }
+        
+        return FileResponse(
+            cover_path,
+            media_type="image/jpeg",
+            headers=headers
+        )
+        
+    except sqlite3.Error as e:
+        logging.error(f"Database error in get_cover: {e}")
+        raise HTTPException(status_code=500, detail="Internal server error")
+    except Exception as e:
+        logging.error(f"Error in get_cover: {e}")
+        raise HTTPException(status_code=500, detail="Internal server error")
 
     book_path = os.path.abspath(os.path.join(base_dir, book_folder_name))
 
