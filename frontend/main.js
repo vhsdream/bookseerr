@@ -58,6 +58,8 @@ function App() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadingRecs, setLoadingRecs] = useState(false);
   const [error, setError] = useState(null);
+  const [showErrorModal, setShowErrorModal] = useState(false);
+  const [errorDetails, setErrorDetails] = useState('');
   const [searchTerm, setSearchTerm] = useState("");
   const [offset, setOffset] = useState(0);
   const [allLoaded, setAllLoaded] = useState(false);
@@ -99,8 +101,13 @@ function App() {
   }, [apiKey]);
 
   function closeWarning() {
-  setShowWarning(false);
-  window.localStorage.setItem("llm_warning_shown", "1");
+    setShowWarning(false);
+    window.localStorage.setItem("llm_warning_shown", "1");
+  }
+
+  function closeErrorModal() {
+    setShowErrorModal(false);
+    setErrorDetails('');
   }
 
   // Preload large cover image when selectedBook changes
@@ -265,7 +272,14 @@ function App() {
 
     const browserLang = navigator.language || navigator.userLanguage || "en";
     if (!apiKey) return;
-    fetch("/api/recommend", {
+    
+    // Create a timeout promise to handle request timeouts
+    const timeoutPromise = new Promise((_, reject) => 
+      setTimeout(() => reject(new Error('The AI service is taking too long to respond. Please try again later.')), 30000) // 30 second timeout
+    );
+
+    // Create the fetch promise
+    const fetchPromise = fetch("/api/recommend", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -273,12 +287,34 @@ function App() {
         "X-API-KEY": apiKey
       },
       body: JSON.stringify({ book_id: selectedBook.id, language: browserLang }),
-    })
-      .then(res => {
-        if (!res.ok) {
-          return res.json().then(err => { throw new Error(err.detail || "Failed to get recommendations") });
+    });
+
+    // Race the fetch against the timeout
+    Promise.race([fetchPromise, timeoutPromise])
+      .then(async (response) => {
+        if (!response.ok) {
+          try {
+            const errorData = await response.json();
+            let errorMessage = "Failed to get recommendations";
+            
+            // Handle different HTTP status codes with specific messages
+            if (response.status === 503) {
+              errorMessage = "The AI service is currently unavailable. Please try again later.";
+            } else if (response.status === 502) {
+              errorMessage = "Could not connect to the AI service. The service might be down or unreachable.";
+            } else if (response.status >= 500) {
+              errorMessage = `Server error (${response.status}): The AI service encountered an internal error.`;
+            } else if (errorData.detail) {
+              errorMessage = errorData.detail;
+            }
+            
+            throw new Error(errorMessage);
+          } catch (e) {
+            // If we can't parse the error response, use a generic message
+            throw new Error(`Failed to get recommendations (HTTP ${response.status})`);
+          }
         }
-        return res.json();
+        return response.json();
       })
       .then(data => {
         setRecommendations(data.result || []);
@@ -293,7 +329,21 @@ function App() {
           .catch(() => {});
       })
       .catch((err) => {
-        setError(err.message);
+        // Handle network errors specifically
+        let errorMessage = err.message;
+        let errorDetails = errorMessage;
+        
+        if (err.name === 'TypeError' && err.message.includes('Failed to fetch')) {
+          errorMessage = "Could not connect to the server. Please check your internet connection and try again.";
+          errorDetails = `Network error: ${err.message}`;
+        } else if (err.name === 'AbortError') {
+          errorMessage = "The request was cancelled because it took too long.";
+          errorDetails = "Request timeout: The server took too long to respond.";
+        }
+        
+        setError(errorMessage);
+        setErrorDetails(errorDetails);
+        setShowErrorModal(true);
         setLoadingRecs(false);
       });
   }
@@ -334,6 +384,70 @@ function App() {
               LLMs can hallucinate and make mistakes. Please verify important informations.
             </p>
             <button className="button" onClick={closeWarning} style={{marginTop: '1em'}} ref={warningButtonRef} autoFocus>OK, I understand</button>
+          </div>
+        </div>
+      )}
+      {showErrorModal && (
+        <div 
+          className="modal-overlay" 
+          style={{zIndex: 10000}} 
+          role="dialog" 
+          aria-modal="true" 
+          aria-label="Error details dialog"
+          onClick={closeErrorModal}
+        >
+          <div className="error-modal" onClick={e => e.stopPropagation()}>
+            <h2 style={{color: '#c62828', marginTop: 0, display: 'flex', alignItems: 'center', gap: '0.5em'}}>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+              </svg>
+              Error Getting Recommendations
+            </h2>
+            
+            <div className="error-details">
+              <h3>What went wrong:</h3>
+              <p>{error}</p>
+              
+              {errorDetails && (
+                <>
+                  <h3>Technical details:</h3>
+                  <pre>{errorDetails}</pre>
+                </>
+              )}
+              
+              <h3>Possible solutions:</h3>
+              <ul className="solutions-list">
+                <li>Check if the AI service is running and accessible</li>
+                <li>Verify your internet connection</li>
+                <li>Try again in a few moments</li>
+                <li>Contact support if the issue persists</li>
+              </ul>
+            </div>
+            
+            <div className="error-actions">
+              <button 
+                className="button button-secondary"
+                onClick={closeErrorModal}
+                aria-label="Close error message"
+              >
+                Close
+              </button>
+              <button 
+                className="button button-primary"
+                onClick={() => {
+                  closeErrorModal();
+                  getRecommendations();
+                }}
+                aria-label="Try getting recommendations again"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{marginRight: '0.5em'}}>
+                  <path d="M21.5 2v6h-6M2.5 22v-6h6M22 12.5a10 10 0 0 0-17-7.36M2 12.5a10 10 0 0 0 17 7.36"></path>
+                </svg>
+                Try Again
+              </button>
+            </div>
           </div>
         </div>
       )}
