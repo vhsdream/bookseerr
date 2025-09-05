@@ -65,7 +65,6 @@ function App() {
   const [allLoaded, setAllLoaded] = useState(false);
   const [isCoverOpen, setIsCoverOpen] = useState(false);
   const [showWarning, setShowWarning] = useState(false);
-  const [csrfToken, setCsrfToken] = useState(null);
   const [requestedIds, setRequestedIds] = useState([]);
 
   const searchTimeoutRef = useRef(null);
@@ -75,15 +74,16 @@ function App() {
   const warningModalRef = useRef(null);
   const warningButtonRef = useRef(null);
 
-  // Show warning modal on first visit and fetch CSRF token and requested books
+  // Show warning modal on first visit and fetch requested books
   useEffect(() => {
     if (!apiKey) return;
+    
+    // Initialize CSRF protection by making a request to get the CSRF cookie
     fetch('/api/csrf-token', {
+      method: 'GET',
+      credentials: 'include',
       headers: { 'X-API-KEY': apiKey }
-    })
-      .then(res => res.json())
-      .then(data => setCsrfToken(data.csrf_token))
-      .catch(() => setError("Could not initialize app security. Please refresh the page."));
+    }).catch(console.error);
 
     fetch('/api/requested', {
       headers: { 'X-API-KEY': apiKey }
@@ -265,7 +265,7 @@ function App() {
   }
 
   function getRecommendations() {
-    if (!selectedBook || !csrfToken) return;
+    if (!selectedBook) return;
     setLoadingRecs(true);
     setRecommendations([]);
     setError(null);
@@ -278,13 +278,28 @@ function App() {
       setTimeout(() => reject(new Error('The AI service is taking too long to respond. Please try again later.')), 30000) // 30 second timeout
     );
 
+    // Function to get CSRF token from cookies
+    function getCSRFToken() {
+      const cookieMatch = document.cookie.match(new RegExp(`(^| )${'__Host-csrftoken'}=([^;]+)`));
+      return cookieMatch ? cookieMatch[2] : null;
+    }
+
+    // Get CSRF token
+    const csrfToken = getCSRFToken();
+    if (!csrfToken) {
+      setError("CSRF token not found. Please refresh the page.");
+      setLoadingRecs(false);
+      return;
+    }
+
     // Create the fetch promise
     const fetchPromise = fetch("/api/recommend", {
       method: "POST",
+      credentials: 'include',
       headers: {
         "Content-Type": "application/json",
-        "x-csrf-token": csrfToken,
-        "X-API-KEY": apiKey
+        "X-API-KEY": apiKey,
+        "x-csrf-token": csrfToken
       },
       body: JSON.stringify({ book_id: selectedBook.id, language: browserLang }),
     });
@@ -349,13 +364,26 @@ function App() {
   }
 
   function handleRequestBook(bookId) {
-    if (!csrfToken || !bookId) return;
-  if (!apiKey) return;
-  fetch(`/api/request/${encodeURIComponent(bookId)}`, {
+    if (!bookId) return;
+    if (!apiKey) return;
+    
+    // Get CSRF token
+    const csrfToken = document.cookie
+      .split('; ')
+      .find(row => row.startsWith('__Host-csrftoken='))
+      ?.split('=')[1];
+      
+    if (!csrfToken) {
+      setError("CSRF token not found. Please refresh the page.");
+      return;
+    }
+    
+    fetch(`/api/request/${encodeURIComponent(bookId)}`, {
       method: "POST",
+      credentials: 'include',
       headers: {
-        "x-csrf-token": csrfToken,
-        "X-API-KEY": apiKey
+        "X-API-KEY": apiKey,
+        "x-csrf-token": csrfToken
       }
     })
       .then(res => {
@@ -539,13 +567,13 @@ function App() {
                 </div>
                 <button
                   onClick={getRecommendations}
-                  disabled={loadingRecs || !apiKey || !csrfToken}
+                  disabled={loadingRecs || !apiKey}
                   className="button"
                   style={{ marginTop: '2em' }}
                 >
                   {loadingRecs
                     ? "Loading recommendations..."
-                    : (!apiKey || !csrfToken)
+                    : !apiKey
                       ? "Loading..."
                       : "Get Recommendations"}
                 </button>

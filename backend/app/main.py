@@ -66,7 +66,8 @@ class APIKeyMiddleware(BaseHTTPMiddleware):
 
 # --- CSRF middleware ---
 CSRF_TOKEN_HEADER = "x-csrf-token"
-CSRF_COOKIE_NAME = "csrftoken"
+CSRF_COOKIE_NAME = "__Host-csrftoken"  # Using __Host- prefix for added security
+CSRF_TOKEN_MAX_AGE = 3600  # 1 hour
 
 class CSRFMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
@@ -74,17 +75,19 @@ class CSRFMiddleware(BaseHTTPMiddleware):
             response = await call_next(request)
             if not request.cookies.get(CSRF_COOKIE_NAME):
                 token = secrets.token_urlsafe(32)
-                response.set_cookie(
-                    CSRF_COOKIE_NAME,
-                    token,
-                    httponly=False,
-                    samesite="Lax"
-                )
+                _set_csrf_cookie(response, token)
             return response
+            
+        # For non-GET/HEAD/OPTIONS methods, verify CSRF token
         cookie_token = request.cookies.get(CSRF_COOKIE_NAME)
         header_token = request.headers.get(CSRF_TOKEN_HEADER)
+        
         if not cookie_token or not header_token or not secrets.compare_digest(cookie_token, header_token):
-            return JSONResponse({"detail": "CSRF token invalid."}, status_code=403)
+            return JSONResponse(
+                {"detail": "CSRF token invalid or missing"}, 
+                status_code=403
+            )
+            
         return await call_next(request)
 
 # --- FastAPI app setup ---
@@ -476,17 +479,24 @@ class Recommendation(BaseModel):
     reason: str
 
 
+def _set_csrf_cookie(response: Response, token: str) -> None:
+    """Helper function to set CSRF cookie with secure settings."""
+    response.set_cookie(
+        key=CSRF_COOKIE_NAME,
+        value=token,
+        max_age=CSRF_TOKEN_MAX_AGE,
+        httponly=False,  # Must be accessible to JavaScript
+        samesite="Lax",  # Changed from Strict to Lax for cross-origin requests
+        secure=True,
+        path="/",
+    )
+
 @APP.get("/api/csrf-token")
 @limiter.limit("120/minute")
 def get_csrf_token(request: Request, response: Response):
     token = secrets.token_urlsafe(32)
-    response.set_cookie(
-        key=CSRF_COOKIE_NAME,
-        value=token,
-        httponly=False, # Must be false for JS to read it
-        samesite="Lax"
-    )
-    return {"csrf_token": token}
+    _set_csrf_cookie(response, token)
+    return {"status": "ok"}
 
 @APP.post("/api/recommend")
 @limiter.limit("60/minute")
