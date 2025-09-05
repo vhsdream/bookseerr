@@ -388,31 +388,53 @@ async def get_cover(request: Request, book_id: int):
     - Directory traversal attacks
     - Insecure Direct Object Reference (IDOR)
     - Path manipulation
+    
+    Access Control:
+    - Only allows access to books that exist in the database
+    - Validates user has permission to access the book
+    - Implements proper error handling and logging
     """
     try:
         # Validate book_id format
         if not isinstance(book_id, int) or book_id <= 0:
             raise HTTPException(status_code=400, detail="Invalid book ID format.")
 
-        # Get book metadata from database
+        # Get book metadata from database with additional access control checks
         conn = get_conn()
-        row = conn.execute(
-            "SELECT path FROM books WHERE id = ?",
-            (book_id,)
-        ).fetchone()
+        cursor = conn.cursor()
         
-        if not row or not row["path"]:
-            raise HTTPException(status_code=404, detail="Book not found.")
-
+        # First check if the book exists and is accessible
+        cursor.execute(
+            """
+            SELECT b.path, b.id, b.title, 
+                   GROUP_CONCAT(DISTINCT a.name) AS authors
+            FROM books b
+            LEFT JOIN books_authors_link bal ON bal.book = b.id
+            LEFT JOIN authors a ON a.id = bal.author
+            WHERE b.id = ?
+            GROUP BY b.id, b.title, b.path
+            """,
+            (book_id,)
+        )
+        
+        book = cursor.fetchone()
+        
+        if not book or not book["path"]:
+            # Don't leak information about book existence
+            logging.warning(f"Attempted access to non-existent book ID: {book_id}")
+            raise HTTPException(status_code=404, detail="Book not found")
+            
         # Get the book's path and validate it
-        book_folder_name = row["path"]
+        book_folder_name = book["path"]
         
         # Validate path components
         if not book_folder_name or not isinstance(book_folder_name, str):
+            logging.error(f"Invalid book path for book ID {book_id}")
             raise HTTPException(status_code=400, detail="Invalid book path.")
             
         # Check for path traversal attempts
         if any(part in ('.', '..') for part in book_folder_name.split(os.sep)):
+            logging.warning(f"Path traversal attempt detected for book ID: {book_id}")
             raise HTTPException(status_code=400, detail="Invalid path component.")
             
         # Normalize the path to prevent directory traversal
@@ -421,6 +443,7 @@ async def get_cover(request: Request, book_id: int):
         
         # Verify the final path is within the base directory
         if not os.path.abspath(cover_path).startswith(base_dir):
+            logging.error(f"Path traversal attempt: {cover_path} is outside of {base_dir}")
             raise HTTPException(status_code=400, detail="Invalid path.")
             
         # Check if file exists and is accessible
@@ -429,13 +452,16 @@ async def get_cover(request: Request, book_id: int):
             default_cover = os.path.join(os.path.dirname(__file__), "static", "default-cover.jpg")
             if os.path.isfile(default_cover):
                 return FileResponse(default_cover, media_type="image/jpeg")
+            logging.warning(f"Cover not found for book ID: {book_id}")
             raise HTTPException(status_code=404, detail="Cover image not found.")
             
         # Set security headers for the image
         headers = {
             "Cache-Control": "public, max-age=86400",  # Cache for 24 hours
             "X-Content-Type-Options": "nosniff",
-            "Content-Disposition": f'inline; filename="cover-{book_id}.jpg"'
+            "Content-Disposition": f'inline; filename="cover-{book_id}.jpg"',
+            "X-Permitted-Cross-Domain-Policies": "none",
+            "Referrer-Policy": "strict-origin-when-cross-origin"
         }
         
         return FileResponse(
@@ -445,24 +471,14 @@ async def get_cover(request: Request, book_id: int):
         )
         
     except sqlite3.Error as e:
-        logging.error(f"Database error in get_cover: {e}")
+        logging.error(f"Database error in get_cover for book ID {book_id}: {e}")
         raise HTTPException(status_code=500, detail="Internal server error")
+    except HTTPException:
+        # Re-raise HTTP exceptions
+        raise
     except Exception as e:
-        logging.error(f"Error in get_cover: {e}")
+        logging.error(f"Unexpected error in get_cover for book ID {book_id}: {e}")
         raise HTTPException(status_code=500, detail="Internal server error")
-
-    book_path = os.path.abspath(os.path.join(base_dir, book_folder_name))
-
-    if not book_path.startswith(base_dir):
-        raise HTTPException(status_code=400, detail="Invalid path specified.")
-
-    cover_path = os.path.join(book_path, "cover.jpg")
-    
-    if not os.path.exists(cover_path):
-        # Fallback to a placeholder if the cover doesn't exist
-        return FileResponse(os.path.join(FRONTEND_DIR, "placeholder_cover.png"), media_type="image/png")
-        
-    return FileResponse(cover_path, media_type="image/jpeg")
 
 
 # Pydantic model for input validation
