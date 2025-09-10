@@ -17,6 +17,7 @@ COPY backend/app ./app
 # Copy all frontend assets (including compiled JS) to /app/frontend
 RUN mkdir -p /app/frontend
 COPY --from=frontend-build /frontend/index.html /app/frontend/index.html
+COPY --from=frontend-build /frontend/favicon.ico /app/frontend/favicon.ico
 COPY --from=frontend-build /frontend/style.css /app/frontend/style.css
 COPY --from=frontend-build /frontend/placeholder_cover.png /app/frontend/placeholder_cover.png
 COPY --from=frontend-build /frontend/main.compiled.js /app/frontend/main.compiled.js
